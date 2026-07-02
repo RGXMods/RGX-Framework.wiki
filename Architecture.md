@@ -1,231 +1,219 @@
-# Architecture
+# RGX-Framework Architecture
 
-RGX-Framework's architecture is built around the WoW `...` varargs pattern, a deterministic XML load order, and a central module registry. This page covers every layer from first file load to runtime.
+Internals, load order, module registration, and conventions.
+
+---
+
+## Global Object
+
+RGX-Framework exposes a single global table:
+
+```lua
+_G.RGXFramework
+```
+
+Every module and every consumer addon references this same table. There is no LibStub, no version negotiation, and no embedding â€” one addon, one instance.
 
 ---
 
 ## Load Order
 
-`RGX-Framework.xml` loads 44 files in strict sequence. Every file receives the same `local addonName, addonTable = ...` varargs — they all share the same `RGX` table.
+WoW loads files in the order declared in `RGX-Framework.xml`. The framework uses this sequence:
 
 ```
-1.  core/core.lua                    — creates _G.RGXFramework, module registry, getters
-2.  core/systems/config.lua          — default config table
-3.  core/systems/database.lua        — InitDatabase, GetDB, DB(), MigrateDB()
-4.  core/systems/events.lua          — RegisterEvent, RegisterMessage, CreateEmitter
-5.  core/systems/runtime.lua         — After, Every, CancelTimer, Hook, QueueForCombat, Safe*
-6.  core/systems/utils.lua           — Trim, Split, TableKeys/Values/Contains, MergeTable, Print/Warn/Error
-7.  modules/dropdowns/dropdowns.lua  — CreateNestedDropdown, NormalizeItems, AddInlineButton
-8.  modules/fonts/definitions.lua    — font definitions table, unavailableFonts
-9.  modules/fonts/init.lua           — module bootstrap, built-in registration
-10. modules/fonts/registry.lua       — Register, RegisterAddonFont, RegisterFontPack, RegisterBuiltInFonts
-11. modules/fonts/query.lua          — GetPath, Get, GetFont, List, ListAvailable, FindByPath, ResolveName
-12. modules/fonts/defaults.lua       — SetDefault, GetDefault, SetDefaultSize, SetDefaultFlags
-13. modules/fonts/apply.lua          — Apply, Quick, ApplyChildren, CreateString, FromTemplate
-14. modules/fonts/normalize.lua      — SplitFlags, NormalizeFlags, DescribeFlags, NormalizeColorValue, NormalizeShadowOffset
-15. modules/fonts/styles.lua         — NormalizeStyle, CreateStyle, GetStyle, ApplyStyle, ApplyStyleMap
-16. modules/fonts/grouping.lua       — GetGroupedFonts, BuildGroupedFontItems, GetCategoryLabel
-17. modules/fonts/dropdowns.lua      — CreateFontDropdown, CreateSimpleFontSelector
-18. modules/fonts/controls.lua       — CreateFontSettingControl, AttachFontSelector, GetOptionValues
-19. modules/fonts/menuitems.lua      — CreateFontMenuItems, CreateFlagMenuItems, CreateSizeMenuItems, CreateStyleMenuItems
-20. modules/fonts/selectors.lua      — CreateStyleSelector, AttachStyleSelector, CreateStyleEditorFrame
-21. modules/fonts/preview.lua        — CreateTestFrame, ToggleTestFrame, _GetPreviewSample, _ApplyPreviewSelection
-22. modules/colors/colors.lua        — color registry, Get, GetRGB, GetHex, Wrap, Lerp, OpenPicker, CreateColorPicker
-23. modules/colors/colorpicker.lua   — rectangular HSV picker widget (v2.0.0)
-24. modules/textures/textures.lua    — RegisterBar, GetBar, CreateBarDropdown, ImportLibSharedMedia
-25. modules/design/design.lua        — RGXDesign palette, ApplyBackdrop, CreateFrame, CreateButton, CreateSection
-26. modules/ui/controls.lua          — CreateSlider, CreateToggle, CreateLabel, CreateColorPicker, CreateDropdown, CreateSection
-27. modules/ui/options.lua           — CreateOptionsPanel, tab system, scroll container, auto-layout helper
-28. modules/minimap/minimap.lua      — CreateMinimapButton, angle persistence, drag tracking
-29. modules/databroker/databroker.lua — NewDataObject, live proxy, LDB bridge
-30. modules/sound/sound.lua          — Register, Handle API, variant playback
-31. core/commands.lua                — /rgx slash commands (modules, fonts, debug)
-32. core/initialization.lua          — lifecycle: IsReady, OnReady, OnLogin, ADDON_LOADED handler, TryInit
+1. core/core.lua            â€” global object, module registry, Mixin, CopyTable, Clamp, Lerp, TableCount, Print/Warn/Error/Debug
+2. core/systems/config.lua  â€” framework defaults (debugMode, default font, size, flags)
+3. core/systems/database.luaâ€” RGX:DB(name, defaults), RGX:InitDatabase()
+3b. core/systems/database_test.lua â€” RGX:RunDBTests() harness; intentionally shipped, runs only via /rgx dbtest
+4. core/systems/events.lua  â€” RegisterEvent, RegisterMessage, CreateEmitter, ADDON_ACTION_BLOCKED monitor
+5. core/systems/runtime.lua â€” After, Every, CancelTimer, Hook, RegisterSlashCommand, combat queue, Safe* helpers
+6. core/systems/utils.lua   â€” Trim, Split, TableKeys/Values/Contains/Map/Filter/Find, MergeTable, Round, Format, Clamp, StartsWith, EndsWith
+
+7. modules/dropdowns/dropdowns.lua  â€” CreateNestedDropdown, CopyItem, NormalizeItems, ForceWidth, AddInlineButton
+8. modules/fonts/definitions.lua    â€” 36 font definitions, unavailableFonts blocklist
+9. modules/fonts/init.lua           â€” Fonts:Init(), RegisterModule("fonts")
+10. modules/fonts/registry.lua      â€” Register, RegisterAddonFont, RegisterFontPack
+11. modules/fonts/query.lua         â€” GetPath, Get, Exists, IsAvailable, List, ListAvailable, FindByPath
+12. modules/fonts/defaults.lua      â€” SetDefault, GetDefault, SetDefaultSize, SetDefaultFlags, SetAutoScale
+13. modules/fonts/apply.lua         â€” Apply, Quick, ApplyChildren, CreateString, FromTemplate
+14. modules/fonts/normalize.lua     â€” SplitFlags, NormalizeFlags, DescribeFlags, GetFlagPresets, NormalizeFontPath
+15. modules/fonts/styles.lua        â€” NormalizeStyle, NormalizeColorValue, CreateStyle, ApplyStyle/ApplyTextStyle
+16. modules/fonts/grouping.lua      â€” BuildGroupedFontItems, _groupedFontsCache
+17. modules/fonts/dropdowns.lua     â€” CreateFontDropdown, buildItems
+18. modules/fonts/controls.lua      â€” CreateFontSettingControl
+19. modules/fonts/menuitems.lua     â€” CreateFontMenuItems, CreateFlagMenuItems, CreateSizeMenuItems, CreateStyleMenuItems
+20. modules/fonts/selectors.lua     â€” CreateStyleSelector, CreateSimpleFontSelector, AttachStyleSelector, AttachFontSelector
+21. modules/fonts/preview.lua       â€” FontPreview:Create, _ApplyPreviewSelection
+22. modules/colors/colors.lua       â€” full color API (lookup, math, wrapping, apply, picker)
+23. modules/colors/colorpicker.lua  â€” rectangular HSV color picker widget
+24. modules/textures/textures.lua   â€” statusbar texture registry, LSM import
+25. modules/design/design.lua       â€” Design.Colors static palette, visual building blocks
+26. modules/ui/controls.lua         â€” UI control factory (slider, toggle, label, dropdown, etc.)
+27. modules/ui/options.lua          â€” CreateOptionsPanel (tabbed settings window)
+28. modules/minimap/minimap.lua     â€” circular-drag minimap button
+29. modules/sharedmedia/sharedmedia.lua â€” multi-type media registry, DBM/known-addon/generic scanners
+30. modules/combat/combat.lua       â€” combat enter/leave/kill/crit/low-health/encounter callbacks
+31. modules/petbattles/petbattles.lua â€” pet battle level/capture/state callbacks
+32. modules/reputation/reputation.lua â€” reputation and renown tracking callbacks
+33. modules/databroker/databroker.lua â€” NewDataObject, LDB bridge
+34. modules/sound/sound.lua         â€” Sound:Register, variant playback, SavedVar integration
+35. modules/achievement/achievement.lua â€” achievement unlock callbacks
+36. modules/levelup/levelup.lua     â€” level-up callbacks
+37. modules/quest/quest.lua         â€” quest lifecycle and progress callbacks
+38. modules/honor/honor.lua         â€” honor level callbacks
+39. modules/delves/delves.lua       â€” delve companion/lives callbacks
+40. modules/housing/housing.lua     â€” housing progression/decor callbacks
+41. modules/tradingpost/tradingpost.lua â€” Trading Post activity callbacks
+42. modules/prey/prey.lua           â€” prey hunt callbacks
+43. modules/collectibles/collectibles.lua â€” mount/pet/toy unlock callbacks
+44. modules/loot/loot.lua           â€” loot and currency callbacks
+
+45. core/commands.lua        â€” /rgx slash command handler (modules, fonts, debug)
+46. core/initialization.lua  â€” ADDON_LOADED handler, database init, module TryInit, OnReady lifecycle
 ```
+
+> Load order is authoritatively defined by `RGX-Framework.xml`. As of v2.1.0 every in-tree module is loaded — there are no dormant modules.
+
+Consumer addons with `RequiredDeps: RGX-Framework` are guaranteed to load after step 32 completes.
 
 ---
 
-## The Varargs Pattern
+## The `...` Varargs Pattern
 
-Every XML `<Script>` file receives:
-
-```lua
-local addonName, addonTable = ...
-```
-
-- `addonName` = `"RGX-Framework"`
-- `addonTable` = the same table reference as `_G.RGXFramework`
-
-This means every file adds methods directly to the shared `RGX` table. No `require()`, no LibStub, no embedding — just direct table extension.
-
-For submodules (Fonts, Colors, etc.), `definitions.lua` creates a local table and assigns it to both `addon._fontsModule` and a `_G` global. Subsequent font files read the module back from `addon._fontsModule`:
+Every Lua file loaded via WoW's `<Script>` tag receives the addon name and the addon table through the `...` varargs:
 
 ```lua
--- definitions.lua
-local Fonts = {}
-addon._fontsModule = Fonts
-_G.RGXFonts = Fonts
-
--- init.lua
-local Fonts = addon._fontsModule
+local addonName, RGX = ...
 ```
+
+**Critical subtlety:** WoW passes the same private table to every file. `local _, MyModule = ...` does **not** create a unique module table â€” `MyModule` is the same table as `_G.RGXFramework`. This means:
+
+- Generic field names like `Init`, `name`, or `db` can collide across split-module files
+- The fonts sub-module files (definitions, registry, query, etc.) all populate the same `Fonts` table â€” they use specific, non-colliding field names
+- If two files both define `function MyModule:Init()`, the second one overwrites the first
+
+**Convention:** Module files should either use unique field names or be organized so that only one file defines any given method.
 
 ---
 
 ## Module Registration
 
-### `RGX:RegisterModule(name, module, opts)`
+Modules register themselves at load time:
 
-Registers a module into the central registry. Called by each module during its init.
+```lua
+RGX:RegisterModule(name, moduleTable, { global = "RGXFoo" })
+```
 
-**Parameters:**
+This stores the module in `RGX.modules[name]` and optionally publishes it to `_G["RGXFoo"]`.
 
-| Parameter | Type | Description |
+### Resolution
+
+`RGX:GetModule(name)` resolves in two steps:
+
+1. Check `RGX.modules[normalizedName]` (where `normalizedName = string.lower(name)`)
+2. Fall back to `ResolveModuleAlias` â€” look up `_G[self.moduleAliases[normalizedName]]`
+
+This means a module that sets its own global (e.g. `RGXFonts = Fonts`) before the framework processes it will still be found via the alias fallback.
+
+### Shortcuts
+
+The framework provides typed convenience wrappers:
+
+```lua
+RGX:GetFonts()      -- "fonts" → RGXFonts
+RGX:GetColors()     -- "colors" → RGXColors
+RGX:GetTextures()   -- "textures" → RGXTextures
+RGX:GetDropdowns()  -- "dropdowns" → RGXDropdowns
+RGX:GetUI()         -- "ui" → RGXUI
+RGX:GetColorPicker()-- "colorpicker" → RGXColorPicker
+RGX:GetMinimap()    -- "minimap" → RGXMinimap
+RGX:GetDesign()     -- "design" → RGXDesign
+RGX:GetDataBroker() -- "databroker" → RGXDataBroker
+RGX:GetSound()      -- "sound" → RGXSound
+```
+
+### Dormant Modules
+
+As of v2.1.0, there are no dormant modules. All in-tree modules are loaded by the XML loader.
+
+Previously dormant modules and when they were re-enabled:
+
+| Module | Global | Re-enabled |
 |---|---|---|
-| `name` | string | Module name (case-insensitive) |
-| `module` | table | Module table |
-| `opts` | table? | `{ global = "RGXFonts" }` — global variable name |
-
-**Behavior:**
-1. Normalizes name to lowercase
-2. Stores in `RGX.modules[name]` and `RGX.loadedModules[name]`
-3. Sets `module.name` and `module.framework`
-4. If `opts.global` is provided and `_G[global]` is nil, assigns `_G[global] = module`
-5. Returns `true` on success, `false` on duplicate or invalid input
-
-### Module Alias Map
-
-```lua
-RGX.moduleAliases = {
-    fonts       = "RGXFonts",
-    colors      = "RGXColors",
-    textures    = "RGXTextures",
-    dropdowns   = "RGXDropdowns",
-    ui          = "RGXUI",
-    colorpicker = "RGXColorPicker",
-    minimap     = "RGXMinimap",
-    petbattles  = "RGXPetBattles",
-    sharedmedia = "RGXSharedMedia",
-    design      = "RGXDesign",
-    combat      = "RGXCombat",
-    reputation  = "RGXReputation",
-    databroker  = "RGXDataBroker",
-    sound       = "RGXSound",
-}
-```
-
-### `RGX:GetModule(name)` → module | nil
-
-Looks up by normalized name, then falls back to alias resolution via `_G`.
-
-### `RGX:RequireModule(name)` → module | nil + error
-
-Same as `GetModule`, but calls `geterrorhandler()` if the module is missing.
-
-### Shortcut Getters
-
-```lua
-RGX:GetFonts()        → RGXFonts
-RGX:GetColors()       → RGXColors
-RGX:GetTextures()     → RGXTextures
-RGX:GetDropdowns()    → RGXDropdowns
-RGX:GetUI()           → RGXUI
-RGX:GetColorPicker()  → RGXColorPicker
-RGX:GetMinimap()      → RGXMinimap
-RGX:GetPetBattles()   → RGXPetBattles    -- dormant
-RGX:GetSharedMedia()  → RGXSharedMedia   -- dormant
-RGX:GetDesign()       → RGXDesign
-RGX:GetCombat()       → RGXCombat        -- dormant
-RGX:GetReputation()   → RGXReputation    -- dormant
-RGX:GetDataBroker()   → RGXDataBroker
-RGX:GetSound()        → RGXSound
-```
+| SharedMedia | `RGXSharedMedia` | v2.0.0 |
+| PetBattles | `RGXPetBattles` | v2.0.0 |
+| Reputation | `RGXReputation` | v2.0.0 |
+| Combat | `RGXCombat` | v2.1.0 |
+| Achievement, LevelUp, Quest, Honor, Delves, Housing, TradingPost, Prey | various | v2.1.0 |
 
 ---
 
 ## Lifecycle
 
-### Phase 1: XML Load (synchronous)
+### ADDON_LOADED
 
-All 44 files execute in order. Modules that self-initialize (Dropdowns, Colors, Textures, UI, Minimap, DataBroker, Design) call their own `:Init()` at the bottom of their file. This registers them with `RGX:RegisterModule()` and sets their `_G` global.
+When WoW fires `ADDON_LOADED` for `"RGX-Framework"`:
 
-### Phase 2: ADDON_LOADED
+1. Initialize `_G.RGXFrameworkDB` (or reuse existing)
+2. Set `RGX.db = _G.RGXFrameworkDB`
+3. Call `TryInit("RGXFonts")` — runs `Fonts:Init()`
+4. Call `TryInit` for each active module: SharedMedia, Combat, PetBattles, Reputation, Achievement, LevelUp, Quest, Honor, Delves, Housing, TradingPost, Prey, Collectibles, Loot
+5. Set `RGX._ready = true`
+6. Fire all queued `OnReady` callbacks
+7. Unregister the ADDON_LOADED handler
 
-`initialization.lua` registers a handler for `ADDON_LOADED` with the ID `"RGX_Init"`:
+### OnReady
 
-1. Initialize `_G.RGXFrameworkDB` and `RGX.db`
-2. Call `TryInit("RGXFonts")` — calls `Fonts:Init()` if it hasn't been called yet
-3. Call `TryInit("RGXSharedMedia")` — no-op if module is dormant
-4. Call `TryInit("RGXCombat")` — no-op if module is dormant
-5. Call `TryInit("RGXReputation")` — no-op if module is dormant
-6. Set `RGX._ready = true`
-7. Fire all queued `OnReady` callbacks
-8. Unregister the `ADDON_LOADED` handler
+```lua
+RGX:OnReady(fn)
+```
 
-> PetBattles self-initializes in its own file and does **not** use `TryInit`.
+If the framework is already initialized, `fn` runs immediately. Otherwise it is queued and fired during step 6 above.
 
-### Phase 3: PLAYER_LOGIN
-
-Modules that need post-load state (SharedMedia scanning, PetBattles level scanning) hook `PLAYER_LOGIN` internally.
+Consumer addons should use `OnReady` when they need initialized modules (fonts, colors, etc.). For core-only APIs (events, timers, hooks, slash commands), `_G.RGXFramework` is available immediately â€” no `OnReady` needed.
 
 ---
 
-## OnReady Queue
+## Timer System
+
+RGX runs its own tick-based timer driver on a hidden `OnUpdate` frame. Timers are plain tables:
 
 ```lua
-RGX:OnReady(function()
-    -- runs immediately if framework is already ready
-    -- otherwise queued until ADDON_LOADED completes
-end)
+timer = {
+    id, label, duration, callback, repeating, elapsed, active
+}
 ```
 
-Consumer addons should always wrap their setup in `OnReady`:
+- `RGX:After(dur, cb)` â€” one-shot, returns timer ref
+- `RGX:Every(dur, cb)` â€” repeating, cb receives `timer` as first arg so it can cancel itself
+- `RGX:CancelTimer(timer)` â€” marks `timer.active = false`; removed on next tick
 
-```lua
-local RGX = assert(_G.RGXFramework, "MyAddon: RGX-Framework not loaded")
-RGX:OnReady(function()
-    local Fonts = RGX:GetFonts()
-    -- safe to use all modules here
-end)
-```
+**Budget:** `timerBudget = { maxPerFrame = 256, maxSeconds = 0.033, slowSeconds = 0.250, slowByLabel = { ["SharedMedia:QueueScan"] = 0.500 } }`. Slow callbacks (>250ms by default) are reported via `[RGX:timer-slow]`; known-heavy labels get per-label overrides instead of raising the global threshold. The driver pauses `OnUpdate` when no active timers remain. (The threshold was raised from 50ms in v2.0.0-alpha.1 â€” media scanning is normal I/O, not a fault.)
 
 ---
 
-## Event Dispatch
+## Event System
 
-`RGX:RegisterEvent(event, callback, id, owner)` uses a single hidden `eventFrame` with `OnEvent` script:
+Two dispatch channels share the same internal handler registry:
 
-1. WoW fires `eventFrame:GetScript("OnEvent")` with `(frame, event, ...)`
-2. The handler calls `RGX:FireEvent(event, ...)`
-3. `FireEvent` iterates `RGX.events[event]` bucket, calling each handler
-4. Errors are caught via `pcall` and sent to `geterrorhandler()`
-5. Unit events (`RegisterUnitEvent`) are filtered by unit token before dispatch
-
-### Handler IDs
-
-Every registered handler gets a string ID. If you don't provide one, a default is generated from the callback's `tostring()`. Use explicit IDs for clean unregistration:
-
-```lua
-RGX:RegisterEvent("UNIT_AURA", myHandler, "myAddon_auraTracker")
--- later:
-RGX:UnregisterEvent("UNIT_AURA", "myAddon_auraTracker")
-```
-
----
-
-## Timer Driver
-
-Timers are driven by a single `OnUpdate` frame (`RGX.timerFrame`). The budget system prevents frame-time spikes:
-
-| Setting | Value | Meaning |
+| Channel | API | Scope |
 |---|---|---|
-| `maxPerFrame` | 256 | Max timer callbacks per frame |
-| `maxSeconds` | 0.033 | Max seconds spent on timers per frame |
-| `slowSeconds` | 0.050 | Threshold for slow-callback warnings |
+| Events | `RegisterEvent`, `UnregisterEvent`, `FireEvent` | WoW C events via OnEvent frame |
+| Messages | `RegisterMessage`, `UnregisterMessage`, `SendMessage` | Internal addon-to-addon / module-to-module |
 
-When the budget is exceeded, remaining timers are deferred to the next frame and a diagnostic message is printed (rate-limited to once per 2 seconds).
+Both support `id` (for targeted unregistration) and `owner` (for method-name callbacks). Dispatch is pcall-wrapped with error reporting.
 
-The timer frame's `OnUpdate` script is set to `nil` when no timers remain, avoiding per-frame overhead.
+`RegisterCallback` / `UnregisterCallback` are aliases for `RegisterMessage` / `UnregisterMessage`.
+
+### CreateEmitter
+
+Module-local callback emitters:
+
+```lua
+local emitter = RGX:CreateEmitter("MyModule")
+emitter:RegisterCallback("DATA_CHANGED", fn, id)
+emitter:Fire("DATA_CHANGED", data)
+```
 
 ---
 
@@ -235,116 +223,22 @@ The timer frame's `OnUpdate` script is set to `nil` when no timers remain, avoid
 RGX:QueueForCombat(func, ...)
 ```
 
-If not in combat, calls `func(...)` immediately. If in combat, queues the call and fires it when `PLAYER_REGEN_ENABLED` fires. This is the foundation for all `Safe*` wrappers:
+If not in combat lockdown, `func` runs immediately. Otherwise it is queued and processed when `PLAYER_REGEN_ENABLED` fires.
 
-| Method | Delegates to |
-|---|---|
-| `RGX:SafeShow(frame)` | `frame:Show()` |
-| `RGX:SafeHide(frame)` | `frame:Hide()` |
-| `RGX:SafeSetPoint(frame, ...)` | `frame:ClearAllPoints()` + `frame:SetPoint(...)` |
-| `RGX:SafeSetSize(frame, w, h)` | `frame:SetSize(w, h)` |
-| `RGX:SafeSetText(region, text)` | `region:SetText(text)` |
-| `RGX:SafeUIDropDownMenu_SetText(dropdown, text)` | `UIDropDownMenu_SetText()` |
-| `RGX:SafeUIDropDownMenu_Initialize(dropdown, init, mode)` | `UIDropDownMenu_Initialize()` |
-| `RGX:SafeUIDropDownMenu_Refresh(dropdown)` | `UIDropDownMenu_Refresh()` |
-| `RGX:SafeUIDropDownMenu_EnableDropDown(dropdown)` | `UIDropDownMenu_EnableDropDown()` |
-| `RGX:SafeUIDropDownMenu_DisableDropDown(dropdown)` | `UIDropDownMenu_DisableDropDown()` |
-| `RGX:SafeToggleDropDownMenu(...)` | `ToggleDropDownMenu()` |
-| `RGX:SafeCloseDropDownMenus(...)` | `CloseDropDownMenus()` |
+The `Safe*` helpers (`SafeShow`, `SafeHide`, `SafeSetPoint`, `SafeSetSize`, `SafeSetText`, and the UIDropDownMenu variants) all use this queue internally.
 
 ---
 
-## Dormant Modules
+## Saved Variables
 
-Four modules are in-tree but **not** loaded by `RGX-Framework.xml` since v1.5.18:
+Framework DB is `RGXFrameworkDB` (declared in TOC as `SavedVariables`). Consumer addons use their own SavedVariables managed via `RGX:NewDatabase(name, defaults, opts)`, which returns a profile-aware proxy with metamethod access (shipped in v1.9.0, hardened in v2.0.0).
 
-| Module | Global | Why dormant |
-|---|---|---|
-| PetBattles | `RGXPetBattles` | Self-initializes; `Get*()` returns nil |
-| SharedMedia | `RGXSharedMedia` | `TryInit("RGXSharedMedia")` is a no-op |
-| Combat | `RGXCombat` | `TryInit("RGXCombat")` is a no-op |
-| Reputation | `RGXReputation` | `TryInit("RGXReputation")` is a no-op |
-
-To re-enable: add the `<Script>` line to `RGX-Framework.xml`. `TryInit` in `initialization.lua` will automatically call `Init()` when the global becomes available.
-
----
-
-## Interdependency Graph
-
-```
-core.lua
-  ├─ config.lua
-  ├─ database.lua ─── uses config.defaults
-  ├─ events.lua ──── uses core for Debug
-  ├─ runtime.lua ─── uses core for Debug, After for combat queue
-  └─ utils.lua ───── uses core for Clamp
-
-dropdowns.lua ─── uses core for Debug, Safe*
-
-fonts/
-  definitions.lua ── standalone
-  init.lua ───────── uses core (RegisterModule)
-  registry.lua ───── uses core (Debug)
-  query.lua ──────── uses core (Debug, Clamp)
-  defaults.lua ───── uses core (Debug)
-  apply.lua ──────── standalone (uses module refs)
-  normalize.lua ──── uses core (Clamp), Colors module
-  styles.lua ─────── uses core (Clamp), normalize
-  grouping.lua ───── uses core (Debug)
-  dropdowns.lua ──── uses Dropdowns module, core (Debug)
-  controls.lua ───── uses Dropdowns module, core (Debug, CopyTable)
-  menuitems.lua ──── uses grouping, normalize
-  selectors.lua ──── uses Dropdowns module, core (CopyTable)
-  preview.lua ────── uses core (Debug)
-
-colors.lua ────── uses core (Clamp, Debug)
-colorpicker.lua ─ uses core (Debug, RegisterModule)
-
-textures.lua ──── uses core (Debug, RegisterModule), Dropdowns
-design.lua ─────── uses core (RegisterModule) — no runtime deps
-
-ui/controls.lua ── uses core, Design, ColorPicker, Textures, Dropdowns
-ui/options.lua ─── uses core, Design, UI/controls
-
-minimap.lua ────── uses core (Debug, RegisterModule)
-databroker.lua ─── uses core (Debug, RegisterModule)
-sound.lua ──────── uses core (Debug, RegisterModule, After)
-
-combat.lua ─────── uses core (Debug, RegisterEvent, After) — dormant
-reputation.lua ─── uses core (Debug, RegisterEvent, After) — dormant
-petbattles.lua ─── uses core (Debug, RegisterEvent, After) — dormant
-sharedmedia.lua ── uses core (Debug, RegisterEvent, After) — dormant
-```
-
----
-
-## Database System
-
-### `RGX:DB(name, defaults)`
-
-Creates or retrieves a `_G[name]` SavedVariables table. Deep-merges defaults without overwriting existing keys.
-
-### `RGX:MigrateDB(db, name, currentVersion, migrations)`
-
-Version-based migration runner. Migrations execute from `(storedVersion + 1)` through `currentVersion`. On first install (no stored version), no migrations run.
+The framework's `config.lua` provides defaults:
 
 ```lua
-RGX:MigrateDB(db, "MyAddonDB", 3, {
-    [1] = function(db) db.newKey = true end,
-    [2] = function(db) db.oldKey = nil end,
-    [3] = function(db) db.nested = { a = 1 } end,
-})
-```
-
----
-
-## Config Defaults
-
-```lua
-RGX.defaults = {
+defaults = {
     global = {
         debugMode = false,
-        version = RGX.version,
     },
     profile = {
         fonts = {
@@ -355,3 +249,35 @@ RGX.defaults = {
     },
 }
 ```
+
+---
+
+## Module Interdependencies
+
+```
+Core (events, runtime, utils, config, database)
+  ├â”€â”€ Dropdowns (no deps beyond core)
+  ├â”€â”€ Fonts (depends on Dropdowns for CreateFontDropdown)
+  │     └â”€â”€ uses RGXDropdowns.CreateNestedDropdown internally
+  ├â”€â”€ Colors (no deps beyond core)
+  │     └â”€â”€ ColorPicker (no deps beyond core + Colors)
+  ├â”€â”€ Textures (no deps beyond core)
+  ├â”€â”€ Design (depends on Colors for palette)
+  ├â”€â”€ UI (depends on Fonts, Colors, Textures, Dropdowns for control factories)
+  ├â”€â”€ Minimap (no deps beyond core)
+  ├â”€â”€ DataBroker (no deps beyond core)
+  └â”€â”€ Sound (no deps beyond core)
+```
+
+---
+
+## Key Conventions
+
+1. **No C_Timer** â€” all deferred work uses `RGX:After` / `RGX:Every`. Inside the framework itself, four call sites keep a guarded `elseif C_Timer.After` fallback for the edge case where the timer driver is unavailable (options.lua x2, sharedmedia.lua, reputation.lua); consumer-facing code has no such exception.
+2. **No manual event frames** â€” use `RGX:RegisterEvent`
+3. **No raw SLASH_X patterns** â€” use `RGX:RegisterSlashCommand`
+4. **`assert(_G.RGXFramework, ...)`** â€” consumer addons fail fast if RGX is missing
+5. **`RequiredDeps: RGX-Framework`** â€” TOC dependency, not optional embedding
+6. **Module methods are colon-call** â€” `Fonts:GetPath("Inter-Regular")`, not `Fonts.GetPath(Fonts, ...)`
+7. **Font paths are absolute** â€” `"Interface\\AddOns\\RGX-Framework\\media\\fonts\\Inter-Regular.otf"`
+8. **Unavailable fonts are in-tree but blocked (corrupted assets)** â€” `unavailableFonts` list in definitions.lua; `IsAvailable()` returns false; `ListAvailable()` excludes them; they cannot be selected in dropdowns
