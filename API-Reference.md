@@ -1,485 +1,776 @@
-# API Reference
+# RGX-Framework API Reference
 
-Complete reference for every public method in RGX-Framework. Organized by module.
+Complete public API by module. See individual module docs for deeper detail:
+
+- [docs/FONTS.md](FONTS.md) â€” font system
+- [docs/DROPDOWNS.md](DROPDOWNS.md) â€” dropdown system
+- [docs/ARCHITECTURE.md](ARCHITECTURE.md) â€” load order, module system, lifecycle
 
 ---
 
-## Core (`_G.RGXFramework`)
-
-### Module Registry
-
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `RegisterModule` | `RGX:RegisterModule(name, module, opts)` | `bool` | Register a module. `opts = { global = "RGXFonts" }`. Returns `true` on success, `false` on duplicate/invalid. |
-| `GetModule` | `RGX:GetModule(name)` | `table\|nil` | Lookup by normalized name, then alias → `_G`. |
-| `RequireModule` | `RGX:RequireModule(name)` | `table\|nil` | Like `GetModule` but calls `geterrorhandler()` on miss. |
-| `GetFonts` | `RGX:GetFonts()` | `table\|nil` | Shortcut → `RGXFonts` |
-| `GetColors` | `RGX:GetColors()` | `table\|nil` | Shortcut → `RGXColors` |
-| `GetTextures` | `RGX:GetTextures()` | `table\|nil` | Shortcut → `RGXTextures` |
-| `GetDropdowns` | `RGX:GetDropdowns()` | `table\|nil` | Shortcut → `RGXDropdowns` |
-| `GetUI` | `RGX:GetUI()` | `table\|nil` | Shortcut → `RGXUI` |
-| `GetColorPicker` | `RGX:GetColorPicker()` | `table\|nil` | Shortcut → `RGXColorPicker` |
-| `GetMinimap` | `RGX:GetMinimap()` | `table\|nil` | Shortcut → `RGXMinimap` |
-| `GetPetBattles` | `RGX:GetPetBattles()` | `table\|nil` | Shortcut → `RGXPetBattles` (dormant → nil) |
-| `GetSharedMedia` | `RGX:GetSharedMedia()` | `table\|nil` | Shortcut → `RGXSharedMedia` (dormant → nil) |
-| `GetDesign` | `RGX:GetDesign()` | `table\|nil` | Shortcut → `RGXDesign` |
-| `GetCombat` | `RGX:GetCombat()` | `table\|nil` | Shortcut → `RGXCombat` (dormant → nil) |
-| `GetReputation` | `RGX:GetReputation()` | `table\|nil` | Shortcut → `RGXReputation` (dormant → nil) |
-| `GetDataBroker` | `RGX:GetDataBroker()` | `table\|nil` | Shortcut → `RGXDataBroker` |
-| `GetSound` | `RGX:GetSound()` | `table\|nil` | Shortcut → `RGXSound` |
+## Core (`RGXFramework` / `RGX`)
 
 ### Lifecycle
 
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `IsReady` | `RGX:IsReady()` | `bool` | Whether `ADDON_LOADED` init has completed. |
-| `OnReady` | `RGX:OnReady(callback)` | — | Queue a function. Called immediately if ready, otherwise deferred until init completes. |
-| `OnLogin` | `RGX:OnLogin(callback)` | — | Queue a function for `PLAYER_LOGIN`. |
-| `OnLoad` | `RGX:OnLoad(callback)` | — | Queue a function for `ADDON_LOADED`. |
+| Method | Description |
+|---|---|
+| `RGX:IsReady()` | `true` after ADDON_LOADED init completes |
+| `RGX:OnReady(fn)` | Call `fn` now if ready, otherwise queue |
+| `RGX:OnLogin(fn)` | Run `fn` on PLAYER_LOGIN |
+| `RGX:OnLoad(addonName, fn)` | Run `fn` when a specific addon loads |
 
-### Utility
+### Module Access
 
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `PlaySound` | `RGX:PlaySound(soundID)` | — | Wraps `PlaySound()` with pcall error handling. |
-| `Mixin` | `RGX:Mixin(target, ...)` | `table` | Mixes one or more source tables into `target`. Same as WoW's `Mixin()`. |
-| `Debug` | `RGX:Debug(...)` | — | Prints debug message prefixed with `[RGX]` if `debugMode` is enabled. |
-| `CopyTable` | `RGX:CopyTable(src)` | `table` | Deep-copy a table. |
-| `Clamp` | `RGX:Clamp(value, min, max)` | `number` | Clamp a number between min and max. |
-| `Lerp` | `RGX:Lerp(a, b, t)` | `number` | Linear interpolation from `a` to `b` by `t` (0–1). |
-| `TableCount` | `RGX:TableCount(tbl)` | `number` | Count total key-value pairs (both array and hash parts). |
+| Method | Description |
+|---|---|
+| `RGX:GetModule(name)` | Soft get; returns nil if not loaded |
+| `RGX:RequireModule(name)` | Hard get; logs error if missing |
+| `RGX:IsModuleLoaded(name)` | Boolean |
+| `RGX:GetLoadedModules()` | Sorted list of registered module names |
+| `RGX:RegisterModule(name, module, opts)` | Register a module table |
 
----
+### Shortcut Getters
 
-## Events (`RGX:RegisterEvent` / `RGX:RegisterMessage`)
+| Method | Module |
+|---|---|
+| `RGX:GetFonts()` | RGXFonts |
+| `RGX:GetColors()` | RGXColors |
+| `RGX:GetTextures()` | RGXTextures |
+| `RGX:GetDropdowns()` | RGXDropdowns |
+| `RGX:GetUI()` | RGXUI |
+| `RGX:GetColorPicker()` | RGXColorPicker |
+| `RGX:GetMinimap()` | RGXMinimap |
+| `RGX:GetDesign()` | RGXDesign |
+| `RGX:GetDataBroker()` | RGXDataBroker |
+| `RGX:GetSound()` | RGXSound |
+| `RGX:GetPetBattles()` | RGXPetBattles |
+| `RGX:GetSharedMedia()` | RGXSharedMedia |
+| `RGX:GetCombat()` | RGXCombat |
+| `RGX:GetReputation()` | RGXReputation |
+| `RGX:GetAchievement()` | RGXAchievement |
+| `RGX:GetLevelUp()` | RGXLevelUp |
+| `RGX:GetCollectibles()` | RGXCollectibles |
+| `RGX:GetLoot()` | RGXLoot |
+| `RGX:GetQuest()` | RGXQuest |
+| `RGX:GetHonor()` | RGXHonor |
+| `RGX:GetDelves()` | RGXDelves |
+| `RGX:GetHousing()` | RGXHousing |
+| `RGX:GetTradingPost()` | RGXTradingPost |
+| `RGX:GetPrey()` | RGXPrey |
 
-### Event Registration
+### Output
 
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `RegisterEvent` | `RGX:RegisterEvent(event, callback, id, owner)` | — | Register a WoW event handler. `id` is optional (auto-generated from `tostring(callback)` if nil). `owner` is optional metadata. |
-| `UnregisterEvent` | `RGX:UnregisterEvent(event, id)` | — | Remove a handler by event name + ID. |
-| `RegisterUnitEvent` | `RGX:RegisterUnitEvent(event, unit, callback, id, owner)` | — | Register a unit-filtered event. `unit` e.g. `"player"`. |
-| `UnregisterUnitEvent` | `RGX:UnregisterUnitEvent(event, unit, id)` | — | Remove a unit event handler. |
-| `RegisterMessage` | `RGX:RegisterMessage(message, callback, id, owner)` | — | Register for an internal message (callback-based pub/sub). |
-| `SendMessage` | `RGX:SendMessage(message, ...)` | — | Fire an internal message to all registered handlers. |
-| `UnregisterMessage` | `RGX:UnregisterMessage(message, id)` | — | Remove a message handler. |
-| `FireEvent` | `RGX:FireEvent(event, ...)` | — | Internal: dispatch an event to all registered handlers. Uses pcall per handler. |
-| `CreateEmitter` | `RGX:CreateEmitter(name)` | `table` | Create a named event emitter object for addon-internal use. |
-| `RegisterCallback` | `emitter:RegisterCallback(event, callback, id)` | — | Register a callback on an emitter. |
+| Method | Description |
+|---|---|
+| `RGX:Print(...)` | `|cff58be81[RGX]|r` green prefix |
+| `RGX:Warn(...)` | `|cffffcc00[RGX]|r` yellow prefix |
+| `RGX:Error(...)` | `|cffff4444[RGX]|r` red prefix |
+| `RGX:Debug(...)` | Prints only when `debugMode` is true |
 
-### Emitter Object
-
-```lua
-local emitter = RGX:CreateEmitter("MyAddon")
-emitter:RegisterCallback("OnSomething", function(...) end, "myId")
-emitter:Fire("OnSomething", arg1, arg2)
-emitter:UnregisterCallback("OnSomething", "myId")
-```
-
----
-
-## Runtime (`RGX:After` / `RGX:Every` / `RGX:Hook` / Combat Queue)
-
-### Timers
-
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `After` | `RGX:After(delay, callback)` | `timer` | One-shot timer. `delay` in seconds. Returns timer reference. |
-| `Every` | `RGX:Every(interval, callback)` | `timer` | Repeating timer. `interval` in seconds. Returns timer reference. |
-| `CancelTimer` | `RGX:CancelTimer(timer)` | — | Cancel a running timer. |
-
-### Hooks
-
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `Hook` | `RGX:Hook(object, method, hookFn)` | — | Post-hook: calls `hookFn(origFunc, ...)` after the original. `origFunc` is the first argument for calling the original. |
-
-### Combat Queue
-
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `QueueForCombat` | `RGX:QueueForCombat(func, ...)` | — | If not in combat → `func(...)`. If in combat → queue, fire on `PLAYER_REGEN_ENABLED`. |
-| `ProcessCombatQueue` | `RGX:ProcessCombatQueue()` | — | Internal: drains the combat queue. Called automatically on `PLAYER_REGEN_ENABLED`. |
-
-### Safe Wrappers
-
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `SafeShow` | `RGX:SafeShow(frame)` | — | `frame:Show()` — combat-safe via queue. |
-| `SafeHide` | `RGX:SafeHide(frame)` | — | `frame:Hide()` — combat-safe via queue. |
-| `SafeSetPoint` | `RGX:SafeSetPoint(frame, point, relFrame, relPoint, x, y)` | — | `ClearAllPoints()` + `SetPoint()` — combat-safe. |
-| `SafeSetParent` | `RGX:SafeSetParent(frame, parent)` | — | `frame:SetParent(parent)` — combat-safe. |
-| `SafeSetCall` | `RGX:SafeSetCall(fn, ...)` | — | Generic combat-safe call. Queues if in combat, calls immediately if not. |
-| `SafeSetText` | `RGX:SafeSetText(region, text)` | — | `region:SetText(text)` — combat-safe. |
-| `SafeUIDropDownMenu_SetText` | `RGX:SafeUIDropDownMenu_SetText(dropdown, text)` | — | `UIDropDownMenu_SetText()` — combat-safe. |
-| `SafeUIDropDownMenu_Initialize` | `RGX:SafeUIDropDownMenu_Initialize(dropdown, init, mode)` | — | `UIDropDownMenu_Initialize()` — combat-safe. |
-| `SafeUIDropDownMenu_Refresh` | `RGX:SafeUIDropDownMenu_Refresh(dropdown)` | — | `UIDropDownMenu_Refresh()` — combat-safe. |
-| `SafeUIDropDownMenu_EnableDropDown` | `RGX:SafeUIDropDownMenu_EnableDropDown(dropdown)` | — | `UIDropDownMenu_EnableDropDown()` — combat-safe. |
-| `SafeUIDropDownMenu_DisableDropDown` | `RGX:SafeUIDropDownMenu_DisableDropDown(dropdown)` | — | `UIDropDownMenu_DisableDropDown()` — combat-safe. |
-| `SafeToggleDropDownMenu` | `RGX:SafeToggleDropDownMenu(...)` | — | `ToggleDropDownMenu()` — combat-safe. |
-| `SafeCloseDropDownMenus` | `RGX:SafeCloseDropDownMenus(...)` | — | `CloseDropDownMenus()` — combat-safe. |
-
-### Slash Commands
-
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `RegisterSlashCommand` | `RGX:RegisterSlashCommand(cmd, callback)` | — | Register `/cmd` slash command. |
-
----
-
-## Database (`RGX:DB` / `RGX:InitDatabase` / `RGX:MigrateDB`)
-
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `InitDatabase` | `RGX:InitDatabase()` | — | Initializes `_G.RGXFrameworkDB` and sets `RGX.db`. Called automatically during `ADDON_LOADED`. |
-| `GetDB` | `RGX:GetDB()` | `table` | Returns `RGX.db` (the framework's own SavedVars). |
-| `DB` | `RGX:DB(name, defaults)` | `table` | Get/create a `_G[name]` SavedVars table. Deep-merges `defaults` without overwriting existing keys. |
-| `MigrateDB` | `RGX:MigrateDB(db, name, currentVersion, migrations)` | — | Run version-based migrations. Migrations execute from `(storedVersion + 1)` through `currentVersion`. First install (no stored version) skips all migrations. |
-
-### MigrateDB Example
+### Chat Prefix
 
 ```lua
-local db = RGX:DB("MyAddonDB", { version = 0, settings = {} })
-RGX:MigrateDB(db, "MyAddonDB", 3, {
-    [1] = function(db) db.settings.newFeature = true end,
-    [2] = function(db) db.settings.oldKey = nil end,
-    [3] = function(db) db.settings.nested = { a = 1 } end,
+local prefix = RGX:CreateChatPrefix({
+    icon = "Interface\\AddOns\\MyAddon\\media\\logo.tga",
+    tag = "MYA",
+    tagColor = "58be81",
+    iconSize = 16,
+    spacer = " - ",
 })
 ```
 
+### Object Composition
+
+| Method | Description |
+|---|---|
+| `RGX:Mixin(target, ...)` | Copy all fields from source tables into target; returns target |
+| `RGX:CopyTable(orig)` | Deep copy including metatables |
+| `RGX:Clamp(val, min, max)` | Number clamp |
+| `RGX:Lerp(a, b, t)` | Linear interpolation, t clamped to [0,1] |
+| `RGX:TableCount(tbl)` | Count all keys |
+
+### Convenience Wrappers
+
+| Method | Description |
+|---|---|
+| `RGX:Minimap(config)` | Shortcut for `RGX:GetMinimap():Create(config)` |
+| `RGX:CreateMinimapButton(config)` | Convenience minimap pattern with auto-wiring |
+| `RGX:Options(config)` | Shortcut for `RGX:GetUI():CreateOptionsPanel(config)` |
+| `RGX:Toggle(parent, opts)` | Shortcut for `UI:CreateToggle` |
+| `RGX:Slider(parent, opts)` | Shortcut for `UI:CreateSlider` |
+| `RGX:ColorPicker(parent, opts)` | Shortcut for `UI:CreateColorPicker` |
+| `RGX:Section(parent, opts)` | Shortcut for `UI:CreateSection` |
+| `RGX:Label(parent, opts)` | Shortcut for `UI:CreateLabel` |
+| `RGX:PlaySound(id, channel)` | Lookup path via SharedMedia and play |
+| `RGXAddon(name, opts)` / `RGXAddon "Name" { }` | Global addon factory (wraps `RGX.Addon`; curried form supported). The front door per the Simplicity Contract |
+| `RGX.Addon(name, opts)` | The factory itself — `slash`, `minimap`, `db`, `options`, `welcome`, `onInit`; returns the addon object with scoped event/timer/print methods |
+
+### Properties
+
+| Property | Type | Description |
+|---|---|---|
+| `RGX.version` | string | From TOC metadata (e.g. `"1.6.0"`) |
+| `RGX.debugMode` | boolean | Enable `Debug()` output |
+| `RGX.db` | table | `RGXFrameworkDB` SavedVar reference |
+| `RGX.timers` | array | Active timer table |
+| `RGX.combatQueue` | array | Pending combat-locked operations |
+| `RGX.timerBudget` | table | `{ maxPerFrame=256, maxSeconds=0.033, slowSeconds=0.250, slowByLabel={ ["SharedMedia:QueueScan"]=0.500 } }` |
+
 ---
 
-## Utils (`RGX` methods)
+## Events & Messages
 
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `Trim` | `RGX:Trim(str)` | `string` | Strip leading/trailing whitespace. |
-| `Split` | `RGX:Split(str, sep)` | `table` | Split string by separator. Returns array. |
-| `TableKeys` | `RGX:TableKeys(tbl)` | `table` | Array of all keys. |
-| `TableValues` | `RGX:TableValues(tbl)` | `table` | Array of all values. |
-| `TableContains` | `RGX:TableContains(tbl, value)` | `bool` | Whether `value` exists in table (linear search). |
-| `TableMap` | `RGX:TableMap(tbl, fn)` | `table` | Map each value through `fn(value, key)`. |
-| `TableFilter` | `RGX:TableFilter(tbl, fn)` | `table` | Filter values where `fn(value, key)` is truthy. |
-| `TableFind` | `RGX:TableFind(tbl, fn)` | `value\|nil` | First value where `fn(value, key)` is truthy. |
-| `MergeTable` | `RGX:MergeTable(dest, src)` | `table` | Shallow merge `src` into `dest`. Returns `dest`. |
-| `Round` | `RGX:Round(num, decimals)` | `number` | Round to `decimals` places. Default `decimals = 0`. |
-| `Print` | `RGX:Print(...)` | — | Print with `[RGX]` prefix. |
-| `Warn` | `RGX:Warn(...)` | — | Print warning with `[RGX Warning]` prefix. |
-| `Error` | `RGX:Error(...)` | — | Print error with `[RGX Error]` prefix. |
+### WoW Events
+
+| Method | Description |
+|---|---|
+| `RGX:RegisterEvent(event, callback, id, owner)` | Register a C event handler; returns handler ID or false |
+| `RGX:UnregisterEvent(event, id)` | Remove a specific handler |
+| `RGX:UnregisterAllEvents(id)` | Remove all handlers for an ID |
+| `RGX:FireEvent(event, ...)` | Manually dispatch into the event registry |
+
+### Unit Events
+
+| Method | Description |
+|---|---|
+| `RGX:RegisterUnitEvent(event, unit, callback, id, owner)` | Per-unit event filtering; `unit` is a token or a table of tokens (`"player"`, `{"player","target"}`) |
+| `RGX:UnregisterUnitEvent(event, id)` | Remove a specific unit-event handler |
+| `RGX:UnregisterAllUnitEvents(id)` | Remove all unit-event handlers for an ID |
+
+Callback signature: `function(event, unit, ...)` â€” the unit token is always the second argument, matching WoW's native unit event signature.
+
+### Messages
+
+| Method | Description |
+|---|---|
+| `RGX:RegisterMessage(message, callback, id, owner)` | Register an internal message handler |
+| `RGX:UnregisterMessage(message, id)` | Remove handler |
+| `RGX:UnregisterAllMessages(id)` | Remove all handlers for an ID |
+| `RGX:SendMessage(message, ...)` | Dispatch message to all handlers |
+
+`RegisterCallback` / `UnregisterCallback` / `UnregisterAllCallbacks` are aliases for the message API.
+
+### CreateEmitter
+
+```lua
+local emitter = RGX:CreateEmitter(name)
+emitter:RegisterCallback(signal, fn, id)
+emitter:UnregisterCallback(signal, id)
+emitter:UnregisterAllCallbacks(id)
+emitter:Fire(signal, ...)
+```
 
 ---
 
-## Fonts Module (`RGXFonts`)
+## Timers
 
-> See [[Fonts]] for detailed usage, [[Dropdowns]] for font dropdown schemas.
+| Method | Description |
+|---|---|
+| `RGX:After(duration, callback, label)` | One-shot delay; returns timer ref |
+| `RGX:Every(duration, callback, label)` | Repeating ticker; callback receives timer ref |
+| `RGX:CancelTimer(timer)` | Stop a ticker or pending one-shot |
+| `RGX:CancelAllTimers()` | Cancel all active timers |
+| `RGX:CreateTimer(duration, callback, repeating, label)` | Low-level; returns timer table |
+
+`Every` callback signature: `function(timer)` â€” repeating timers can cancel themselves.
+
+---
+
+## Hooks
+
+| Method | Description |
+|---|---|
+| `RGX:Hook(target, method, callback)` | Post-hook via `hooksecurefunc`; cannot be unhooked |
+| `RGX:Unhook(target, method)` | Not supported (hooksecurefunc limitation) |
+| `RGX:UnhookAll()` | Not supported |
+
+Callback signature: `function(original, self, ...) return original(self, ...) end`
+
+---
+
+## Combat Queue
+
+| Method | Description |
+|---|---|
+| `RGX:QueueForCombat(func, ...)` | Run now if not in combat, otherwise queue for PLAYER_REGEN_ENABLED |
+| `RGX:ProcessCombatQueue()` | Flush all queued operations |
+| `RGX:ShouldQueueOperation()` | Returns `InCombatLockdown()` |
+
+### Safe Helpers
+
+| Method | Description |
+|---|---|
+| `RGX:SafeShow(frame)` | Combat-safe Show |
+| `RGX:SafeHide(frame)` | Combat-safe Hide |
+| `RGX:SafeSetPoint(frame, ...)` | Combat-safe ClearAllPoints + SetPoint |
+| `RGX:SafeSetSize(frame, w, h)` | Combat-safe SetSize |
+| `RGX:SafeSetText(region, text)` | Combat-safe SetText |
+| `RGX:SafeUIDropDownMenu_SetText(dd, text)` | Combat-safe dropdown text |
+| `RGX:SafeUIDropDownMenu_Initialize(dd, init, displayMode)` | Combat-safe dropdown init |
+| `RGX:SafeUIDropDownMenu_Refresh(dd)` | Combat-safe dropdown refresh |
+| `RGX:SafeUIDropDownMenu_EnableDropDown(dd)` | Combat-safe dropdown enable |
+| `RGX:SafeUIDropDownMenu_DisableDropDown(dd)` | Combat-safe dropdown disable |
+| `RGX:SafeToggleDropDownMenu(...)` | Combat-safe ToggleDropDownMenu |
+| `RGX:SafeCloseDropDownMenus(...)` | Combat-safe CloseDropDownMenus |
+| `RGX:SafeEnable(button)` / `RGX:SafeDisable(button)` | Combat-safe Enable/Disable |
+| `RGX:SafeSetChecked(checkbox, checked)` | Combat-safe SetChecked |
+| `RGX:SafeSetValue(slider, value)` | Combat-safe SetValue |
+| `RGX:SafeSetMinMaxValues(slider, min, max)` | Combat-safe SetMinMaxValues |
+
+---
+
+## Slash Commands
+
+| Method | Description |
+|---|---|
+| `RGX:RegisterSlashCommand(commands, callback, id)` | Register; commands: string or table; returns token |
+| `RGX:Slash(command, callback)` | Shorthand for single-command registration |
+
+---
+
+## Database & Profiles
+
+| Method | Description |
+|---|---|
+| `RGX:NewDatabase(name, defaults, opts)` | Profile-aware SavedVariables proxy with metamethod access; `opts`: `{ global, onSwitch }` |
+| `RGX:DB(name, defaults)` | Simple (non-profile) SavedVariables table with deep-merged defaults |
+| `RGX:GetDB()` | The framework's own `RGXFrameworkDB` reference |
+| `RGX:DBGet(db, path, fallback)` / `RGX:DBSet(db, path, value)` | Dotted-path get/set (`"a.b.c"`) |
+| `RGX:MigrateDB(db, name, currentVersion, migrations)` | Ordered version-based migrations |
+| `RGX:SerializeTable(t)` / `RGX:DeserializeTable(str)` | Table ↔ string for import/export |
+| `RGX:ShowExportDialog(title, data)` / `RGX:ShowImportDialog(title, onImport)` | Copy-paste dialogs |
+
+The proxy returned by `NewDatabase` carries profile CRUD (verified against `core/systems/database.lua`):
+
+| Proxy method | Description |
+|---|---|
+| `db:GetProfile()` / `db:GetActiveProfile()` | Active profile table / name |
+| `db:GetChar()` | Per-character storage table |
+| `db:ListProfiles()` / `db:GetProfiles()` | Profile names / tables |
+| `db:CreateProfile(name)` / `db:LoadProfile(name)` / `db:DeleteProfile(name)` | Profile CRUD |
+| `db:RenameProfile(old, new)` / `db:CopyProfile(src, dst)` / `db:ResetProfile(name)` | Profile management |
+| `db:OnProfileChanged(callback)` | Switch notification |
+| `db:Get(path, fallback)` / `db:Set(path, value)` | Dotted-path access on the active profile |
+| `db:SerializeProfile(name)` | Export one profile as a string |
+
+Never overwrite the proxy (`db = something`) â€” internal fields are metamethod-guarded.
+
+---
+
+## Utilities
+
+### String
+
+| Method | Description |
+|---|---|
+| `RGX:Trim(str)` | Strip leading/trailing whitespace |
+| `RGX:Split(str, delimiter)` | Split string, returns table |
+| `RGX:Format(pattern, ...)` | `string.format` wrapper |
+| `RGX:StartsWith(str, prefix)` | Boolean |
+| `RGX:EndsWith(str, suffix)` | Boolean |
+
+### Table
+
+| Method | Description |
+|---|---|
+| `RGX:TableKeys(tbl)` | Array of all keys |
+| `RGX:TableValues(tbl)` | Array of all values |
+| `RGX:TableContains(tbl, value)` | Boolean |
+| `RGX:TableMap(tbl, fn)` | New table with fn(v) applied |
+| `RGX:TableFilter(tbl, fn)` | New array of values where fn(v) is true |
+| `RGX:TableFind(tbl, fn)` | First value where fn(v) is true |
+| `RGX:MergeTable(dst, src)` | Shallow merge src into dst; returns dst |
+
+### Math
+
+| Method | Description |
+|---|---|
+| `RGX:Round(num, decimals)` | Round to N decimal places |
+| `RGX:Clamp(val, min, max)` | Number clamp |
+| `RGX:Lerp(a, b, t)` | Linear interpolation, t ∈ [0,1] |
+
+### Function Helpers
+
+| Method | Description |
+|---|---|
+| `RGX:DeepCopy(value)` | Recursive copy (cycle-safe) |
+| `RGX:Throttle(key, seconds, func)` | Run `func` at most once per `seconds` for this key |
+| `RGX:Debounce(key, seconds, func)` | Run `func` only after `seconds` of quiet for this key |
+
+### WoW Version
+
+| Method | Description |
+|---|---|
+| `RGX:GetWoWVersion()` | Numeric build version |
+| `RGX:IsRetail()` | Boolean |
+| `RGX:IsClassicEra()` | Boolean |
+
+---
+
+## Fonts (`RGXFonts`)
+
+See [docs/FONTS.md](FONTS.md) for complete documentation.
 
 ### Registry
 
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `Register` | `Fonts:Register(name, path, opts)` | — | Register a font. `opts = { flags = "", size = 12, category = "Custom", locale = "" }`. Invalidates caches. |
-| `RegisterAddonFont` | `Fonts:RegisterAddonFont(addonName, fontFile, opts)` | — | Register a font from an addon directory. Constructs path as `"Interface\\AddOns\\addonName\\fontFile"`. |
-| `RegisterFontPack` | `Fonts:RegisterFontPack(addonName, files, opts)` | — | Register multiple fonts from an addon. `files` is an array of filenames. |
-| `RegisterBuiltInFonts` | `Fonts:RegisterBuiltInFonts()` | — | Registers all 36 built-in font definitions. Called automatically during init. |
-
-### Query
-
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `GetPath` | `Fonts:GetPath(name)` | `string\|nil` | Get the font file path for a registered font. |
-| `Get` | `Fonts:Get(name)` | `table\|nil` | Get the full font definition table: `{ name, path, flags, size, category, locale }`. |
-| `GetFont` | `Fonts:GetFont(name, size, flags)` | `path, size, flags` | Get font tuple for `SetFont()`. Falls back to default font if name not found. |
-| `List` | `Fonts:List()` | `table` | Array of all registered font names (including unavailable). |
-| `ListAvailable` | `Fonts:ListAvailable()` | `table` | Array of available font names (excludes `unavailableFonts`). Cached; invalidated on `Register()`. |
-| `FindByPath` | `Fonts:FindByPath(path)` | `string\|nil` | Reverse lookup: find font name by file path. |
-| `ResolveName` | `Fonts:ResolveName(input)` | `string\|nil` | Resolve a name or path to a canonical font name. |
-
-### Defaults
-
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `SetDefault` | `Fonts:SetDefault(name)` | — | Set the default font. Must be a registered font name. |
-| `GetDefault` | `Fonts:GetDefault()` | `string` | Current default font name. Default: `"Inter-Regular"`. |
-| `SetDefaultSize` | `Fonts:SetDefaultSize(size)` | — | Set the default font size. Clamped to [6, 72]. |
-| `SetDefaultFlags` | `Fonts:SetDefaultFlags(flags)` | — | Set default font flags (e.g. `"OUTLINE"`). |
+| Method | Description |
+|---|---|
+| `Fonts:Register(name, path, info)` | Register a font |
+| `Fonts:RegisterAddonFont(addon, name, file, info)` | Register font from external addon |
+| `Fonts:RegisterFontPack(addon, definitions)` | Batch-register fonts |
+| `Fonts:Exists(name)` | Boolean (includes unavailable) |
+| `Fonts:IsAvailable(name)` | Boolean (excludes blocklist) |
+| `Fonts:GetPath(name)` | Absolute font path or nil |
+| `Fonts:Get(name, size, flags)` | Returns path, size, flags |
+| `Fonts:GetFont(name, size, flags)` | Alias for Get |
+| `Fonts:GetInfo(name)` | Full registry entry |
+| `Fonts:List()` | All registered names |
+| `Fonts:ListAvailable()` | Available names only |
+| `Fonts:ListByCategory(cat)` | Names in category |
+| `Fonts:GetCategories()` | Distinct categories |
+| `Fonts:GetFamilies()` | Distinct families |
+| `Fonts:GetGroupedFonts()` | Nested { [cat] = { [fam] = { name, ... } } } |
+| `Fonts:FindByPath(path)` | Path → name reverse lookup |
+| `Fonts:ResolveName(value, fallback)` | Accept name or path, return name |
+| `Fonts:ResolvePath(value, fallback)` | Return safe path and name |
 
 ### Apply
 
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `Apply` | `Fonts:Apply(fontString, name, size, flags)` | `bool` | Apply font to a FontString. Returns `false` if font not found. |
-| `Quick` | `Fonts:Quick(fontString)` | `bool` | Apply default font/size/flags to a FontString. |
-| `ApplyChildren` | `Fonts:ApplyChildren(parent, name, size, flags)` | — | Apply font to all FontString children of a frame. |
-| `CreateString` | `Fonts:CreateString(parent, name, size, flags, text)` | `FontString` | Create and apply a new FontString. |
-| `FromTemplate` | `Fonts:FromTemplate(fontString, template, overrides)` | `bool` | Apply a preset template. Templates: `"header"`, `"title"`, `"subtitle"`, `"body"`, `"small"`, `"caption"`, `"custom"`. `overrides` = `{ size, flags, color }`. |
+| Method | Description |
+|---|---|
+| `Fonts:Apply(fontString, name, size, flags)` | SetFont on FontString |
+| `Fonts:Quick(fontString, name, size, flags)` | Same with nil guards |
+| `Fonts:ApplyChildren(frame, name, size, flags)` | Recursive apply to child FontStrings |
+| `Fonts:CreateString(parent, name, size, flags, layer)` | Create + apply |
+| `Fonts:FromTemplate(parent, template, text, layer)` | Create from named template |
 
-### Normalize / Flags
+### Defaults
 
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `SplitFlags` | `Fonts:SplitFlags(flags)` | `table` | Split `"OUTLINE, MONOCHROME"` → `{"OUTLINE", "MONOCHROME"}`. |
-| `NormalizeFlags` | `Fonts:NormalizeFlags(flags)` | `string` | Normalize flag string: trim, deduplicate, sort. |
-| `DescribeFlags` | `Fonts:DescribeFlags(flags)` | `string` | Human-readable description of flag combination. |
-| `NormalizeColorValue` | `Fonts:NormalizeColorValue(val)` | `r, g, b, a` | Accepts ColorMixin, `{r,g,b,a}`, or hex string. |
-| `NormalizeShadowOffset` | `Fonts:NormalizeShadowOffset(val)` | `x, y` | Accepts number (both), `{x,y}`, or `{x=x,y=y}`. |
+| Method | Description |
+|---|---|
+| `Fonts:SetDefault(name)` | Set default font name |
+| `Fonts:GetDefault()` | Get default font name |
+| `Fonts:SetDefaultSize(size)` | Set default size |
+| `Fonts:SetDefaultFlags(flags)` | Set default flags |
+| `Fonts:SetAutoScale(enable)` | Enable auto-scaling |
 
 ### Styles
 
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `NormalizeStyle` | `Fonts:NormalizeStyle(style)` | `table` | Normalize a style table, filling defaults. |
-| `CreateStyle` | `Fonts:CreateStyle(name, opts)` | — | Register a named style. `opts = { font, size, flags, color, shadow }`. |
-| `GetStyle` | `Fonts:GetStyle(name)` | `table\|nil` | Retrieve a named style. |
-| `ApplyStyle` | `Fonts:ApplyStyle(fontString, styleName)` | `bool` | Apply a named style to a FontString. |
-| `ApplyStyleMap` | `Fonts:ApplyStyleMap(fontString, styleMap, key)` | `bool` | Apply a style from a map by key. |
+| Method | Description |
+|---|---|
+| `Fonts:CreateStyle(tbl)` | Create normalized style object |
+| `Fonts:ApplyStyle(fs, style)` | Apply all style fields to FontString |
+| `Fonts:ApplyTextStyle(fs, style)` | Alias for ApplyStyle |
+| `Fonts:NormalizeStyle(style)` | Fill missing fields with defaults |
+| `Fonts:NormalizeColorValue(color)` | Normalize color to {r,g,b,a} |
+| `Fonts:GetStyle(font, size, flags)` | Build minimal style table |
 
-### Grouping
+### Flags
 
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `GetGroupedFonts` | `Fonts:GetGroupedFonts()` | `table` | Fonts grouped by category. Cached. |
-| `BuildGroupedFontItems` | `Fonts:BuildGroupedFontItems(opts)` | `table` | Build nested menu items for dropdowns. `opts = { keepShownOnClick = bool, onSelect = fn }`. Produces dual-schema items (both `children`/`menuList` and `onClick`/`func`). |
-| `GetCategoryLabel` | `Fonts:GetCategoryLabel(cat)` | `string` | Get display label for a font category. |
-
-### Dropdowns & Controls
-
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `CreateFontDropdown` | `Fonts:CreateFontDropdown(parent, opts)` | `table` | Create a font selection dropdown. Returns holder with `onChange` callback. |
-| `CreateSimpleFontSelector` | `Fonts:CreateSimpleFontSelector(parent, opts)` | `table` | Simplified font selector. |
-| `CreateFontSettingControl` | `Fonts:CreateFontSettingControl(parent, opts)` | `table` | Dropdown + reset button bound to `storage[key]`. |
-| `AttachFontSelector` | `Fonts:AttachFontSelector(dropdown, opts)` | — | Attach font selector behavior to an existing dropdown. |
-| `GetOptionValues` | `Fonts:GetOptionValues()` | `table` | Get dropdown option values array. |
-
-### Menu Items
-
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `CreateFontMenuItems` | `Fonts:CreateFontMenuItems(opts)` | `table` | Delegate to `BuildGroupedFontItems(opts)`. |
-| `CreateFlagMenuItems` | `Fonts:CreateFlagMenuItems(current, onChange)` | `table` | Menu items for font flag selection. |
-| `CreateSizeMenuItems` | `Fonts:CreateSizeMenuItems(current, onChange)` | `table` | Menu items for font size selection. |
-| `CreateStyleMenuItems` | `Fonts:CreateStyleMenuItems(current, onChange)` | `table` | Menu items for named style selection. |
-
-### Selectors
-
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `CreateStyleSelector` | `Fonts:CreateStyleSelector(parent, opts)` | `table` | Dropdown + size slider + flags menu + live preview. Returns selector object with `Refresh()`, `GetValue()`, `SetValue()`. |
-| `AttachStyleSelector` | `Fonts:AttachStyleSelector(dropdown, opts)` | — | Attach style selector behavior. |
-| `CreateStyleEditorFrame` | `Fonts:CreateStyleEditorFrame(parent, opts)` | `Frame` | Full style editor frame. |
-
-### Preview
-
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `CreateTestFrame` | `Fonts:CreateTestFrame()` | `Frame` | Create a font test/preview frame. |
-| `ToggleTestFrame` | `Fonts:ToggleTestFrame()` | — | Toggle the test frame visibility. |
-
----
-
-## Dropdowns Module (`RGXDropdowns`)
-
-> See [[Dropdowns]] for detailed item schema and usage.
-
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `CreateNestedDropdown` | `Dropdowns:CreateNestedDropdown(parent, opts)` | `table` | Create a nested dropdown. `opts = { items = table\|fn, title, width, onChange, initializer }`. Items can be a table or a function (lazy rebuild). Returns holder with dropdown, button, text. |
-| `CopyItem` | `Dropdowns:CopyItem(item)` | `table` | Deep-copy + normalize an item. Normalizes: `menuList→children`, `arg1→value`, `font→value`, `name→value` (if path), `func→onClick` (if no onClick). |
-| `NormalizeItems` | `Dropdowns:NormalizeItems(items)` | `table` | Normalize an array of items via `CopyItem`. |
-| `AddInlineButton` | `Dropdowns:AddInlineButton(item, btnOpts)` | `item` | Add an inline button to a menu item. `btnOpts = { texture, onClick, width, height, margin }`. |
-| `ForceWidth` | `Dropdowns:ForceWidth(dropdown, width)` | — | Force a dropdown's text/width. |
-| `GetListFrame` | `Dropdowns:GetListFrame(level)` | `Frame\|nil` | Get the dropdown list frame at the given nesting level. |
-| `ShortenLabel` | `Dropdowns:ShortenLabel(label, maxChars)` | `string` | Truncate label with "..." if exceeds `maxChars`. |
-
----
-
-## Colors Module (`RGXColors`)
-
-> See [[Colors]] for detailed usage.
-
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `Get` | `Colors:Get(name)` | `ColorMixin` | Get a named color from the palette. |
-| `GetRGB` | `Colors:GetRGB(name)` | `r, g, b` | Get RGB components (0–1). |
-| `GetHex` | `Colors:GetHex(name)` | `string` | Get hex color string (e.g. `"ff58be81"`). |
-| `Create` | `Colors:Create(r, g, b, a)` | `ColorMixin` | Create a new ColorMixin. |
-| `Clone` | `Colors:Clone(color)` | `ColorMixin` | Clone a color. |
-| `GetClass` | `Colors:GetClass(className)` | `ColorMixin` | Get class color (English class name). |
-| `GetQuality` | `Colors:GetQuality(qualityEnum)` | `ColorMixin` | Get item quality color (0=gray through 5=heirloom). |
-| `GetPower` | `Colors:GetPower(powerType)` | `ColorMixin` | Get power type color (e.g. `"MANA"`, `"RAGE"`). |
-| `Wrap` | `Colors:Wrap(text, colorName)` | `string` | Wrap text in color escape sequences using a named color. |
-| `Lerp` | `Colors:Lerp(c1, c2, t)` | `ColorMixin` | Linear interpolation between two colors. |
-| `Darken` | `Colors:Darken(color, amount)` | `ColorMixin` | Darken a color by `amount` (0–1). |
-| `Lighten` | `Colors:Lighten(color, amount)` | `ColorMixin` | Lighten a color by `amount` (0–1). |
-| `OpenPicker` | `Colors:OpenPicker(r, g, b, callback)` | — | Open the color picker with initial color and change callback. |
-| `CreateColorPicker` | `Colors:CreateColorPicker(parent, opts)` | `table` | Create an embedded ColorPicker widget. |
-| `CreateColorSettingControl` | `Colors:CreateColorSettingControl(parent, opts)` | `table` | Create a color swatch + label bound to `storage[key]`. |
-| `ApplyStatusBar` | `Colors:ApplyStatusBar(statusBar, colorName)` | — | Apply a named color to a StatusBar's texture. |
-
----
-
-## ColorPicker Module (`RGXColorPicker`)
-
-> See [[Colors]] for full widget details.
-
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `Show` | `ColorPicker:Show(r, g, b, a, callback)` | — | Show the color picker. |
-| `Hide` | `ColorPicker:Hide()` | — | Hide the color picker. |
-| `Get` | `ColorPicker:Get()` | `r, g, b, a` | Get current color values. |
-| `Set` | `ColorPicker:Set(r, g, b, a)` | — | Set color programmatically. |
-| `OnClose` | `ColorPicker:OnClose(callback)` | — | Register a callback for when the picker closes. |
-
----
-
-## Textures Module (`RGXTextures`)
-
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `RegisterBar` | `Textures:RegisterBar(name, path, opts)` | — | Register a statusbar texture. `opts = { category = "Custom" }`. |
-| `GetBar` | `Textures:GetBar(name)` | `string\|nil` | Get the texture path for a registered statusbar. |
-| `ListBars` | `Textures:ListBars()` | `table` | Array of all registered statusbar names. |
-| `GetDefaultBar` | `Textures:GetDefaultBar()` | `string` | Current default statusbar name. Default: `"Blizzard"`. |
-| `SetDefaultBar` | `Textures:SetDefaultBar(name)` | — | Set the default statusbar. |
-| `CreateBarDropdown` | `Textures:CreateBarDropdown(parent, opts)` | `table` | Create a statusbar selection dropdown. |
-| `CreateBarSettingControl` | `Textures:CreateBarSettingControl(parent, opts)` | `table` | Create a bar dropdown + reset button. |
-| `ImportLSM` | `Textures:ImportLSM()` | — | Scan LibSharedMedia-3.0 for statusbar textures and register them. Called automatically on first query if LSM is loaded. |
-
----
-
-## Design Module (`RGXDesign`)
-
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `ApplyBackdrop` | `Design:ApplyBackdrop(frame, variant)` | — | Apply a backdrop template. Variants: `"dark"`, `"panel"`, `"solid"`, `"border"`. |
-| `CreateFrame` | `Design:CreateFrame(parent, opts)` | `Frame` | Create a styled frame with backdrop. `opts = { width, height, backdrop = "dark" }`. |
-| `CreateButton` | `Design:CreateButton(parent, opts)` | `Button` | Create a styled button. `opts = { text, width, height, onClick }`. |
-| `CreateSectionHeader` | `Design:CreateSectionHeader(parent, text)` | `FontString` | Create a styled section header label. |
-| `CreateDivider` | `Design:CreateDivider(parent)` | `Texture` | Create a horizontal divider line. |
-| `CreateSection` | `Design:CreateSection(parent, opts)` | `Frame` | Create a section container with header and optional content. `opts = { title, padding }`. |
-| `RGBToHex` | `Design:RGBToHex(r, g, b)` | `string` | Convert RGB (0–1) to hex string. |
-
-### Design Palette
-
-| Key | Hex | Usage |
-|---|---|---|
-| `primary` | `#58be81` | Primary accent, highlights |
-| `accent` | `#bc6fa8` | Secondary accent |
-| `surface` | `#1a1a2e` | Surface backgrounds |
-| `background` | `#16213e` | Frame backgrounds |
-| `text` | `#e0e0e0` | Primary text |
-| `subtext` | `#a0a0a0` | Secondary/muted text |
-| `success` | `#4caf50` | Success indicators |
-| `warning` | `#ff9800` | Warning indicators |
-| `error` | `#f44336` | Error indicators |
-| `border` | `#333355` | Border lines |
-| `borderActive` | `#58be81` | Active/focused borders |
-| `hover` | `#2a2a4e` | Hover highlight |
-
----
-
-## UI Module (`RGXUI`)
+| Method | Description |
+|---|---|
+| `Fonts:SplitFlags(flags)` | String → array |
+| `Fonts:NormalizeFlags(flags)` | String or table → canonical string |
+| `Fonts:DescribeFlags(flags)` | Human-readable description |
+| `Fonts:GetFlagPresets()` | Preset flag combinations |
 
 ### Controls
 
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `CreateSlider` | `UI:CreateSlider(parent, opts)` | `table` | Create a slider control. `opts = { label, min, max, step, value, onChange, width }`. Returns `{ frame, slider, label, value }`. |
-| `CreateToggle` | `UI:CreateToggle(parent, opts)` | `table` | Create a checkbox toggle. `opts = { label, value, onChange, width }`. Returns `{ frame, checkbox, label }`. |
-| `CreateLabel` | `UI:CreateLabel(parent, opts)` | `FontString` | Create a styled label. `opts = { text, font, size, flags, color, justifyH }`. |
-| `CreateColorPicker` | `UI:CreateColorPicker(parent, opts)` | `table` | Create a color picker control. `opts = { label, value, onChange }`. Returns `{ frame, swatch, label }`. |
-| `CreateColorSettingControl` | `UI:CreateColorSettingControl(parent, opts)` | `table` | Color swatch + label bound to `storage[key]`. |
-| `CreateStatusBarDropdown` | `UI:CreateStatusBarDropdown(parent, opts)` | `table` | Statusbar texture dropdown. `opts = { label, value, onChange }`. |
-| `CreateFontDropdown` | `UI:CreateFontDropdown(parent, opts)` | `table` | Font family dropdown. `opts = { label, value, onChange }`. |
-| `CreateFontSettingControl` | `UI:CreateFontSettingControl(parent, opts)` | `table` | Font dropdown + reset button bound to `storage[key]`. |
+| Method | Description |
+|---|---|
+| `Fonts:CreateFontDropdown(parent, opts)` | Full grouped font dropdown |
+| `Fonts:CreateFontSettingControl(parent, opts)` | Font dropdown + reset + flag + size |
+| `Fonts:CreateStyleSelector(parent, opts)` | Full style editor with preview |
+| `Fonts:CreateSimpleFontSelector(parent, opts)` | Minimal font selector |
+| `Fonts:CreateSimpleStyleSelector(parent, opts)` | Minimal style selector |
+| `Fonts:AttachFontSelector(parent, db, key, opts)` | One-line DB-bound font UI |
+| `Fonts:AttachStyleSelector(parent, db, key, opts)` | One-line DB-bound style UI |
+
+### Menu Items
+
+| Method | Description |
+|---|---|
+| `Fonts:CreateFontMenuItems(opts)` | UIDropDownMenu-compatible font items |
+| `Fonts:CreateFlagMenuItems(opts)` | Flag selection items |
+| `Fonts:CreateSizeMenuItems(opts)` | Size selection items |
+| `Fonts:CreateStyleMenuItems(opts)` | Composite style items |
+
+### Internal
+
+| Method | Description |
+|---|---|
+| `Fonts:BuildGroupedFontItems(opts)` | Build grouped menu items (single source of truth) |
+| `Fonts:Init()` | Module initialization (called by TryInit) |
+
+---
+
+## Colors (`RGXColors`)
+
+### Lookup
+
+| Method | Description |
+|---|---|
+| `Colors:Get(name)` | Returns `{r, g, b, a}` |
+| `Colors:GetRGB(name)` | Returns r, g, b (multi-return) |
+| `Colors:GetHex(name)` | Returns `"#RRGGBB"` |
+| `Colors:GetClass(className)` | Class color table |
+| `Colors:GetQuality(quality)` | Quality color table (0â€“5) |
+| `Colors:GetPower(powerType)` | Power type color table |
+
+### Text Wrapping
+
+| Method | Description |
+|---|---|
+| `Colors:Wrap(text, colorName)` | `|cffRRGGBBtext|r` |
+| `Colors:WrapClass(text, className)` | Wrap in class color |
+| `Colors:WrapQuality(text, quality)` | Wrap in quality color |
+
+### Color Math
+
+| Method | Description |
+|---|---|
+| `Colors:Create(r, g, b, a)` | New color table |
+| `Colors:Clone(color)` | Deep copy |
+| `Colors:Darken(colorName, amount)` | Darkened color |
+| `Colors:Lighten(colorName, amount)` | Lightened color |
+| `Colors:SetAlpha(colorName, alpha)` | New color with alpha set |
+| `Colors:Lerp(c1, c2, t)` | Interpolate between two colors |
+| `Colors:Gradient(pct, low, mid, high)` | 3-stop gradient; mid optional |
+| `Colors:Health(percent)` | Health gradient (green → yellow → red) |
+| `Colors:RGBToHex(r, g, b)` | Returns `"RRGGBB"` |
+| `Colors:HexToRGB(hex)` | Returns r, g, b |
+
+### Apply
+
+| Method | Description |
+|---|---|
+| `Colors:ApplyText(fontString, colorName)` | Set text color |
+| `Colors:ApplyTexture(texture, colorName)` | Set texture color |
+| `Colors:ApplyStatusBar(statusBar, colorName)` | Set bar color |
+
+### Picker (Blizzard API)
+
+```lua
+Colors:OpenPicker({
+    color = "brand",
+    hasOpacity = false,
+    onChanged = function(color, r, g, b, a, cancelled) end,
+})
+```
+
+### Inline Controls
+
+| Method | Description |
+|---|---|
+| `Colors:CreateColorPicker(parent, opts)` | Inline color swatch + picker |
+| `Colors:CreateColorSettingControl(parent, opts)` | DB-bound color control |
+
+---
+
+## ColorPicker (`RGXColorPicker`)
+
+Custom rectangular HSV color picker widget. Features:
+
+- Figma-style rectangular selector (saturation/value box)
+- Hue bar
+- RGB and HEX input fields
+- Color history
+- Class, quality, and basic palettes
+
+Called via `Colors:OpenPicker()` or `Colors:CreateColorPicker()`. Not typically used directly.
+
+---
+
+## Textures (`RGXTextures`)
+
+### Registry
+
+| Method | Description |
+|---|---|
+| `Textures:RegisterBar(name, path, opts)` | Register a statusbar texture |
+| `Textures:RegisterBars(source, bars, opts)` | Batch-register |
+| `Textures:Exists(name)` | Boolean |
+| `Textures:GetInfo(name)` | `{ name, path, group, source }` |
+| `Textures:GetBar(name)` | Returns path string |
+| `Textures:GetDefault()` | Default texture name |
+| `Textures:GetDefaultPath()` | Default texture path |
+| `Textures:SetDefault(name)` | Set default |
+| `Textures:ListBars()` | Sorted array of all names |
+| `Textures:ListAvailable()` | Alias for ListBars |
+| `Textures:GetGroups()` | Distinct group strings |
+| `Textures:ListByGroup(group)` | Names in a group |
+| `Textures:GetDropdownItems()` | Grouped item list for CreateNestedDropdown |
+| `Textures:ImportLibSharedMedia(force)` | Pull LSM bars into registry |
+
+### Apply
+
+| Method | Description |
+|---|---|
+| `Textures:ApplyToStatusBar(bar, name)` | Set statusbar texture |
+| `Textures:ApplyToTexture(region, name)` | Set texture |
+
+### Controls
+
+| Method | Description |
+|---|---|
+| `Textures:CreateBarDropdown(parent, opts)` | Texture dropdown |
+| `Textures:CreateBarSettingControl(parent, opts)` | DB-bound texture control |
+| `Textures:AttachBarSelector(parent, db, key, opts)` | One-line DB-bound texture UI |
+
+---
+
+## Dropdowns (`RGXDropdowns`)
+
+See [docs/DROPDOWNS.md](DROPDOWNS.md) for complete documentation.
+
+| Method | Description |
+|---|---|
+| `Drops:CreateNestedDropdown(parent, opts)` | Full nested dropdown widget |
+| `Drops:ForceWidth(level, min, inset, opts)` | Auto-size list frame |
+| `Drops:AddInlineButton(btnFrame, opts)` | Add per-item action widget |
+| `Drops:HideInlineButtons(level, key)` | Hide inline buttons before re-populate |
+| `Drops:GetListFrame(level)` | Returns `DropDownListN` frame |
+| `Drops:ShortenLabel(text, maxChars)` | Truncate with "..." |
+| `Drops:CopyItem(item)` | Normalize single item |
+| `Drops:NormalizeItems(items)` | Normalize item array in place |
+
+---
+
+## Theme Setters (core wrappers)
+
+| Method | Description |
+|---|---|
+| `RGX:SetTheme(config)` | Forwarded to `RGXDesign:SetTheme` when Design is loaded |
+| `RGX:SetHighlightColor(color, accent)` | Forwarded to `RGXDesign:SetHighlightColor` |
+
+---
+
+## Design (`RGXDesign`)
+
+### Static Color Palette
+
+| Key | Hex | Usage |
+|---|---|---|
+| `primary` | `#58be81` | Brand green |
+| `accent` | `#bc6fa8` | Brand purple |
+| `surface` | â€” | Panel backgrounds |
+| `background` | â€” | Main backgrounds |
+| `text` | â€” | Primary text |
+| `subtext` | â€” | Secondary text |
+| `success` | â€” | Positive indicators |
+| `warning` | â€” | Caution indicators |
+| `error` | â€” | Error/negative indicators |
+| `border` | â€” | Default borders |
+| `borderActive` | â€” | Focused borders |
+| `hover` | â€” | Hover highlights |
+
+Access via `Design.Colors.primary`, `Design.Colors.accent`, etc.
+
+---
+
+## UI Controls (`RGXUI`)
+
+### Control Factory
+
+| Method | Description |
+|---|---|
+| `UI:CreateFontDropdown(parent, opts)` | Font selector dropdown |
+| `UI:CreateStatusBarDropdown(parent, opts)` | Texture selector dropdown |
+| `UI:CreateTextureDropdown(parent, opts)` | Texture selector dropdown |
+| `UI:OpenFontMenu(anchor, opts)` | Pop-up font menu |
+| `UI:CreateColorPicker(parent, opts)` | Inline color swatch + picker |
+| `UI:CreateSlider(parent, opts)` | Numeric slider |
+| `UI:CreateToggle(parent, opts)` | Checkbox toggle |
+| `UI:CreateLabel(parent, opts)` | Text label |
+| `UI:CreateCheckBox(parent, opts)` | Checkbox with label |
+| `UI:CreateDropdown(parent, opts)` | Generic dropdown |
+| `UI:CreateResetButton(parent, callback)` | Reset button |
+| `UI:CreateSection(parent, opts)` | Section divider with optional title |
+| `UI:CreatePreviewFrame(parent, opts)` | Styled backdrop panel |
 
 ### Options Panel
 
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `CreateOptionsPanel` | `UI:CreateOptionsPanel(name, opts)` | `table` | Create a full options panel. `opts = { title, subtitle, width, height, version, author, website }`. Returns panel object. |
-| `panel:AddTab` | `panel:AddTab(name, buildFn)` | — | Add a tab. `buildFn(container)` is called to populate the tab content. |
-| `panel:Open` | `panel:Open()` | — | Open the panel to Interface Options. |
-| `panel:SelectTab` | `panel:SelectTab(index)` | — | Select a tab by index. |
-| `panel:SelectTabByName` | `panel:SelectTabByName(name)` | — | Select a tab by name. |
-| `panel:InvalidateAllTabs` | `panel:InvalidateAllTabs()` | — | Mark all tabs for rebuild on next show. |
-| `panel:Refresh` | `panel:Refresh()` | — | Force-refresh the current tab. |
+```lua
+local panel = UI:CreateOptionsPanel({
+    title = "My Addon",
+    tabs = {
+        { text = "General", content = function(parent) ... end },
+        { text = "Appearance", content = function(parent) ... end },
+    },
+})
+panel:Open()
+panel:SelectTab(1)
+panel:SelectTabByName("Appearance")
+```
 
 ---
 
-## Minimap Module (`RGXMinimap`)
+## Minimap (`RGXMinimap`)
 
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `Create` | `Minimap:Create(config)` | `table` | Create a minimap button. `config = { texture, position, storage, storageKey, tooltip, onClick, onEnter, onLeave }`. Returns button object. |
+### Create
 
-### Button Object
+```lua
+local btn = MM:Create({
+    name = "MyAddonMinimapButton",
+    icon = "Interface\\...",
+    defaultAngle = 220,
+    buttonSize = 32,
+    iconSize = 19,
+    storage = db,
+    angleKey = "minimapAngle",
+    enabledKey = "minimapEnabled",
+    tooltip = { title = "...", lines = {...} },
+    onLeftClick = function(btn) end,
+    onRightClick = function(btn) end,
+    onCtrlRight = function(btn) btn:SetVisible(false) end,
+    onVisibilityChanged = function(visible, btn) end,
+})
+```
 
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `SetVisible` | `button:SetVisible(visible)` | — | Show/hide the minimap button. |
-| `GetAngle` | `button:GetAngle()` | `number` | Current angle in radians. |
-| `SetAngle` | `button:SetAngle(angle)` | — | Set position by angle. |
-| `GetVisible` | `button:GetVisible()` | `bool` | Whether the button is shown. |
-| `SetTooltip` | `button:SetTooltip(text)` | — | Set tooltip text. |
-| `OnClick` | `button:OnClick(callback)` | — | Override the click handler. |
+### Button API
 
----
-
-## Sound Module (`RGXSound`)
-
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `Register` | `Sound:Register(id, opts)` | `table` | Register a sound. `opts = { path, name, variants, defaultVariant, volume, muted, welcome, setting, welcomeSound }`. Returns handle. |
-
-### Sound Handle
-
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `Init` | `handle:Init()` | — | Initialize sound (validate file, set defaults). |
-| `Play` | `handle:Play(variant)` | — | Play the sound. If `variant` is nil and `variants > 0`, picks random. Supports `"default"`, `"random"`, or specific number. |
-| `MuteDefault` | `handle:MuteDefault()` | — | Mute the default variant. |
-| `UnmuteDefault` | `handle:UnmuteDefault()` | — | Unmute the default variant. |
-| `Test` | `handle:Test()` | — | Play the sound at full volume for testing. |
-| `GetVariant` | `handle:GetVariant()` | `number` | Current variant number. |
-| `SetVariant` | `handle:SetVariant(n)` | — | Set current variant (1-indexed). |
-| `GetSetting` | `handle:GetSetting()` | `string` | Current setting key. |
-| `SetSetting` | `handle:SetSetting(key)` | — | Set the setting key for persistence. |
-| `Enable` | `handle:Enable()` | — | Enable the sound. |
-| `Disable` | `handle:Disable()` | — | Disable the sound. |
-| `ShowWelcome` | `handle:ShowWelcome()` | — | Play the welcome sound if configured. |
-| `Logout` | `handle:Logout()` | — | Save current state for next login. |
-
----
-
-## DataBroker Module (`RGXDataBroker`)
-
-| Method | Signature | Returns | Description |
-|---|---|---|---|
-| `NewDataObject` | `DataBroker:NewDataObject(name, attrs)` | `table` | Create a DataBroker data object. Returns a **live proxy** — attribute reads/writes go through metatable to the real object. `attrs = { type, icon, label, OnClick, OnEnter, OnLeave, tooltipName, tooltipText, ... }`. |
-| `OnNewDataObject` | `DataBroker:OnNewDataObject(callback)` | — | Register a callback fired when any data object is created. Receives `(name, dataObject)`. |
-| `OnAttributeChanged` | `DataBroker:OnAttributeChanged(callback)` | — | Register a callback fired when any data object attribute changes. Receives `(name, key, value, dataObject)`. |
-
----
-
-## Slash Commands (`/rgx`)
-
-| Command | Description |
+| Method | Description |
 |---|---|
-| `/rgx modules` | List all loaded modules with status. |
-| `/rgx fonts` | List all registered fonts with path, category, and availability. |
-| `/rgx debug` | Toggle debug mode on/off. Prints detailed trace information when enabled. |
+| `btn:SetVisible(bool)` | Show/hide + write storage + fire callback |
+| `btn:Toggle()` | Flip visibility |
+| `btn:Show()` | Place at angle, show frame |
+| `btn:Hide()` | Hide frame |
+| `btn:IsShown()` | Boolean |
+| `btn:GetEnabled()` | Reads storage enabledKey |
+| `btn:PlaceAtAngle()` | Reposition from stored angle |
+| `btn:GetAngle()` | Current angle in degrees |
+| `btn:SetAngle(deg)` | Store angle |
+| `btn.frame` | Raw WoW Button frame |
+
+### Registry
+
+| Method | Description |
+|---|---|
+| `MM:Get(name)` | Retrieve button wrapper by frame name |
 
 ---
 
-## Dormant Modules
+## Sound (`RGXSound`)
 
-These modules are in-tree but **not** loaded by the XML loader since v1.5.18. See [[Dormant-Modules]] for their full API.
+```lua
+Sound:Register(name, opts)
+-- opts: { path, channel, variants, defaultSound, muteable }
+```
 
-| Module | Global | Status |
-|---|---|---|
-| PetBattles | `RGXPetBattles` | Self-initializes, but `GetPetBattles()` returns nil |
-| SharedMedia | `RGXSharedMedia` | Not initialized by `TryInit` |
-| Combat | `RGXCombat` | Not initialized by `TryInit` |
-| Reputation | `RGXReputation` | Not initialized by `TryInit` |
+Level-up sound system with variant playback, default-sound muting, and SavedVar integration. Used by BattlePetUtility and the LevelUp sound-pack addons.
+
+---
+
+## DataBroker (`RGXDataBroker`)
+
+```lua
+local dataObj = DB:NewDataObject(name, attrs)
+```
+
+LibDataBroker-compatible proxy data source with optional LDB bridge.
+
+---
+
+## Combat (`RGXCombat`)
+
+Combat-state callback library. Every method registers a handler; all dispatch is pcall-wrapped.
+
+| Method | Fires when |
+|---|---|
+| `Combat:OnEnter(fn)` | Player enters combat |
+| `Combat:OnLeave(fn)` | Player leaves combat |
+| `Combat:OnKill(fn)` | Player gets a killing blow |
+| `Combat:OnPlayerDied(fn)` | Player dies |
+| `Combat:OnPlayerDamaged(fn)` / `OnPlayerHealed(fn)` | Player takes damage / is healed |
+| `Combat:OnCrit(fn)` / `OnCritHeal(fn)` | Player lands a crit / crit heal |
+| `Combat:OnLowHealth(fn)` | Player drops below low-health threshold |
+| `Combat:OnExecuteWindow(fn)` | Target enters execute range |
+| `Combat:OnResourceCapped(fn)` / `OnResourceLow(fn)` | Primary resource capped / low |
+| `Combat:OnTargetLost(fn)` / `OnProc(fn)` | Target lost / proc detected |
+| `Combat:IsInCombat()` / `Combat:GetDuration()` | Query current combat state |
+
+---
+
+## PetBattles (`RGXPetBattles`)
+
+| Method | Description |
+|---|---|
+| `PB:OnLevelUp(fn)` | Register level-up callback |
+| `PB:OnCapture(fn)` | Register capture callback |
+| `PB:OnBattleStart(fn)` / `PB:OnBattleEnd(fn)` | Battle start / end callbacks |
+| `PB:OnPetChanged(fn)` | Register pet changed callback |
+| `PB:IsAvailable()` / `PB:IsInBattle()` | System accessible / in active battle |
+| `PB:GetNumPets()` | Owned pet count |
+| `PB:GetPetInfoByIndex(i)` / `PB:GetPetInfoByID(id)` | C_PetJournal result table |
+| `PB:GetPetLevel(id)` | Cached level |
+| `PB:ScanPetLevels()` / `PB:CheckPetLevels()` | Populate cache / diff scan → fire OnLevelUp |
+| `PB:SchedulePetLevelScan(delay)` | Delayed scan |
+
+---
+
+## Reputation (`RGXReputation`)
+
+Reputation and renown tracking, normalized across expansions.
+
+| Method | Description |
+|---|---|
+| `Rep:OnRankUp(fn)` | Standing rank increases |
+| `Rep:OnGain(fn)` | Reputation gained |
+| `Rep:OnRenownUp(fn)` | Major-faction renown level up |
+| `Rep:Scan()` / `Rep:CheckChanges()` | Snapshot / diff scan |
+| `Rep:GetAll()` / `Rep:Get(factionID)` / `Rep:GetByName(name)` | Lookup |
+| `Rep:IsMaxed(factionID)` / `Rep:GetRenown()` | Query state |
+
+---
+
+## SharedMedia (`RGXSharedMedia`)
+
+Multi-type media registry (`sound`, `statusbar`, `font`) with an external-addon scanner. No LibStub / LibSharedMedia dependency. Replaces per-addon local scanning (e.g. BLU's local sharedmedia).
+
+```lua
+SM:Register(mediaType, name, path, opts)        -- register one entry
+SM:RegisterPack(mediaType, packName, entries)   -- register a batch under a pack
+SM:RegisterSoundPack(packName, entries)         -- convenience for "sound"
+SM:RegisterStatusBarPack(packName, entries)     -- convenience for "statusbar"
+SM:Fetch(mediaType, id) / SM:Find(mediaType, name) / SM:GetPath(mediaType, id)
+SM:List(mediaType, filter) / SM:ListPacks(mediaType)
+SM:Scan(includeGeneric)                         -- re-run scanners (DBM registrars, known-addon compat, generic addon-global scan)
+SM:QueueScan(delay, includeGeneric)             -- deduped delayed scan
+SM:ExcludeFolder(addonFolderName)               -- don't bridge sounds from this AddOn folder (see below)
+```
+
+**`SM:ExcludeFolder(name)`** — a consumer that registers its own bundled/user sounds directly should exclude its AddOn folder so the generic addon-global scan does not re-discover and duplicate those paths as bridge entries. Call it before the generic scan runs (e.g. in `OnReady` or module init). The framework's own folder is always excluded.
+
+```lua
+local SM = RGX:GetSharedMedia()
+SM:ExcludeFolder("MyAddon")   -- Interface\AddOns\MyAddon\ sounds won't be bridged back in
+```
+
+After every scan, RGXSharedMedia fires an internal message so consumers can re-import results and refresh media pickers:
+
+```lua
+RGX:RegisterMessage("RGX_SHAREDMEDIA_UPDATED", function(_, mediaType)
+    -- mediaType == "sound"; pull entries with SM:List("sound")
+end)
+```
+
+---
+
+## Event Callback Modules
+
+Milestone/progression modules. Each method registers a pcall-wrapped callback. Used by BLU v8 feature modules and the LevelUp sound-pack addons.
+
+| Module (`Global`) | Callbacks |
+|---|---|
+| Achievement (`RGXAchievement`) | `OnEarned(fn)`, `OnCriteriaEarned(fn)` |
+| LevelUp (`RGXLevelUp`) | `OnLevelUp(fn)` |
+| Collectibles (`RGXCollectibles`) | `OnMount(fn)`, `OnToy(fn)`, `OnTransmog(fn)`, `OnHeirloom(fn)` |
+| Loot (`RGXLoot`) | `OnRareLoot(fn)`, `OnCurrencyGained(fn)` |
+| Quest (`RGXQuest`) | `OnAccepted(fn)`, `OnComplete(fn)`, `OnTurnedIn(fn)`, `OnProgress(fn)` |
+| Honor (`RGXHonor`) | `OnLevelUp(fn)` |
+| Delves (`RGXDelves`) | `OnCompanionLevelUp(fn)`, `OnLifeLost(fn)`, `OnLifeGained(fn)`, `GetCompanionLevel()`, `GetLivesRemaining()` |
+| Housing (`RGXHousing`) | `OnFavorGained(fn)`, `OnLevelUp(fn)`, `OnRewards(fn)`, `OnDecorCollected(fn)` |
+| TradingPost (`RGXTradingPost`) | `OnPurchase(fn)`, `OnCurrencyGained(fn)`, `GetCurrencyAmount()` |
+| Prey (`RGXPrey`) | `OnHuntStarted(fn)`, `OnAmbush(fn)`, `OnCapped(fn)`, `OnComplete(fn)` |
+
+As of **v2.1.0** every module above is loaded by the XML loader. There are no dormant modules.
