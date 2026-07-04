@@ -6,65 +6,56 @@ The UI module (`RGXUI`) provides widget factories for common interface controls 
 
 ## Widget Factories
 
-### `UI:CreateSlider(parent, opts)` → `table`
+### `UI:CreateSlider(parent, opts)` → `Frame`
 
-Create a horizontal slider control.
+Create a horizontal slider control bound to a storage table — it saves **and restores** its value.
 
 **Parameters:**
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `parent` | Frame | Yes | — | Parent frame |
-| `opts.label` | string | Yes | — | Label text above slider |
-| `opts.min` | number | Yes | — | Minimum value |
-| `opts.max` | number | Yes | — | Maximum value |
+| `opts.key` | string | Yes | — | Storage key the slider reads/writes |
+| `opts.storage` | table | No | `{}` | Table holding `storage[key]` (usually your db) |
+| `opts.label` | string | No | key | Label text |
+| `opts.min` / `opts.max` | number | No | 0 / 100 | Range |
 | `opts.step` | number | No | 1 | Step increment |
-| `opts.value` | number | Yes | — | Initial value |
-| `opts.onChange` | function | No | — | `onChange(value)` callback |
-| `opts.width` | number | No | 200 | Slider track width |
-| `opts.format` | string | No | `"%.0f"` | Value display format |
-
-**Returns:** `{ frame, slider, label, valueText }`
+| `opts.default` | number | No | min | Value when storage is empty; Reset target |
+| `opts.suffix` | string | No | `""` | Appended to the displayed value, e.g. `"%"` |
+| `opts.width` | number | No | 200 | Track width |
+| `opts.onChange` | function | No | — | `onChange(value)` |
 
 ```lua
 local slider = UI:CreateSlider(parent, {
-    label = "Font Size",
-    min = 8,
-    max = 24,
-    step = 1,
-    value = 12,
-    onChange = function(val)
-    myFontString:SetFont(myFont, val, "")
-    end,
+    key = "scale", storage = MyAddonDB,
+    label = "Scale", min = 50, max = 150, step = 5,
+    default = 100, suffix = "%",
+    onChange = function(val) MyFrame:SetScale(val / 100) end,
 })
-slider.frame:SetPoint("TOPLEFT", 10, -10)
 ```
 
 ---
 
-### `UI:CreateToggle(parent, opts)` → `table`
+### `UI:CreateToggle(parent, opts)` → `Frame`
 
-Create a checkbox toggle control.
+Create a checkbox toggle bound to a storage table.
 
 **Parameters:**
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `parent` | Frame | Yes | — | Parent frame |
-| `opts.label` | string | Yes | — | Label text beside checkbox |
-| `opts.value` | bool | Yes | — | Initial checked state |
-| `opts.onChange` | function | No | — | `onChange(checked)` callback |
-| `opts.width` | number | No | auto | Label width |
-
-**Returns:** `{ frame, checkbox, label }`
+| `opts.key` | string | Yes | — | Storage key |
+| `opts.storage` | table | No | `{}` | Table holding `storage[key]` |
+| `opts.label` | string | No | key | Label text beside the checkbox |
+| `opts.default` | bool | No | — | Value when storage is empty; Reset target |
+| `opts.onChange` | function | No | — | `onChange(checked)` |
 
 ```lua
 local toggle = UI:CreateToggle(parent, {
-    label = "Enable Notifications",
-    value = true,
-    onChange = function(checked)
-    MyAddonDB.profile.notifications = checked
-    end,
+    key = "notifications", storage = MyAddonDB,
+    label = "Enable Notifications", default = true,
+    onChange = function(checked) ... end,
 })
 ```
 
@@ -72,7 +63,7 @@ local toggle = UI:CreateToggle(parent, {
 
 ### `UI:CreateLabel(parent, opts)` → `FontString`
 
-Create a styled label.
+Create a styled label using the theme's named sizes and colors.
 
 **Parameters:**
 
@@ -80,18 +71,15 @@ Create a styled label.
 |---|---|---|---|---|
 | `parent` | Frame | Yes | — | Parent frame |
 | `opts.text` | string | Yes | — | Label text |
-| `opts.font` | string | No | default | Font name |
-| `opts.size` | number | No | 12 | Font size |
-| `opts.flags` | string | No | "" | Font flags |
-| `opts.color` | table | No | {1,1,1,1} | Font color |
-| `opts.justifyH` | string | No | "LEFT" | Horizontal justify |
+| `opts.size` | string | No | `"normal"` | `"small"` \| `"normal"` \| `"large"` |
+| `opts.color` | string | No | `"normal"` | `"normal"` \| `"muted"` \| `"accent"` \| `"red"` \| `"green"` \| `"yellow"` (theme tokens) |
+| `opts.width` | number | No | — | **Enables word wrap** at this width — required for long text, which otherwise renders past the parent frame's edge on a single line |
+| `opts.justify` | string | No | `"LEFT"` | Horizontal justify (only with `width`) |
 
 ```lua
-local label = UI:CreateLabel(parent, {
-    text = "Configuration",
-    font = "Inter-Bold",
-    size = 14,
-    color = {1, 0.9, 0.2, 1},
+local hint = UI:CreateLabel(parent, {
+    text = "A long descriptive sentence that needs to wrap inside the panel.",
+    size = "small", color = "muted", width = 340,
 })
 ```
 

@@ -1,7 +1,8 @@
 **RGX-Framework Wiki**
 
-**Core**
+**Start Here**
 - [[Home|Overview]]
+- [[Declarative API]]
 - [[Quick Start]]
 - [[Architecture]]
 - [[API Reference]]
@@ -10,13 +11,19 @@
 - [[Fonts]]
 - [[Dropdowns]]
 - [[Colors]]
+- [[ColorPicker]]
 - [[UI Controls]]
 - [[Textures]]
 - [[Theming]]
+- [[Tooltip]]
+- [[Auras]]
 - [[Minimap]]
 - [[Sound]]
 - [[DataBroker]]
-- [[Dormant Modules]]
+
+**Tooling & Testing**
+- [[RGX-MCP]]
+- [[Testing]]
 
 **Guides**
 - [[Migration]]
@@ -25,4 +32,5 @@
 **Links**
 - [CurseForge](https://www.curseforge.com/wow/addons/rgx-framework)
 - [GitHub](https://github.com/DonnieDice/RGX-Framework)
+- [RGX-Hello](https://github.com/DonnieDice/RGX-Hello)
 - [Issues](https://github.com/DonnieDice/RGX-Framework/issues)

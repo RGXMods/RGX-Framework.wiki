@@ -2,9 +2,43 @@
 
 **A modern WoW addon framework — one dependency, everything included.**
 
-RGX-Framework is a single `RequiredDeps` entry that provides events, timers, hooks, combat queueing, slash commands, fonts, colors, textures, dropdowns, UI controls, a theming system, minimap buttons, sound playback, DataBroker support, and more. No embedding. No version conflicts. No library chains.
+RGX-Framework is a single `RequiredDeps` entry that provides a declarative addon front door, events, timers, hooks, combat queueing, slash commands, saved-variable profiles, fonts, colors, a color picker, textures, dropdowns, UI controls, a theming system, tooltips, aura scanning, minimap buttons, sound playback, DataBroker support, and more. No embedding. No version conflicts. No library chains.
 
-> **Related:** [CurseForge](https://www.curseforge.com/wow/addons/rgx-framework) · [GitHub](https://github.com/DonnieDice/RGX-Framework) · [Issues](https://github.com/DonnieDice/RGX-Framework/issues)
+> **Related:** [CurseForge](https://www.curseforge.com/wow/addons/rgx-framework) · [GitHub](https://github.com/DonnieDice/RGX-Framework) · [Issues](https://github.com/DonnieDice/RGX-Framework/issues) · [RGX-Hello (reference addon + test suite)](https://github.com/DonnieDice/RGX-Hello)
+
+---
+
+## Quick Start — the whole addon in one call
+
+```lua
+-- MyAddon.toc
+## Interface: 120007
+## Title: MyAddon
+## RequiredDeps: RGX-Framework
+## SavedVariables: MyAddonDB
+
+MyAddon.lua
+```
+
+```lua
+-- MyAddon.lua — this is the entire addon
+RGXAddon "MyAddon" {
+    slash   = "myaddon",
+    minimap = true,
+    db      = { enabled = true, volume = 80 },
+    options = {
+        General = {
+            { toggle = "enabled" },
+            { slider = "volume", min = 0, max = 100, suffix = "%" },
+        },
+    },
+    welcome = "loaded — /myaddon for options",
+}
+```
+
+That gives you saved settings with profiles, a tabbed options panel with controls that save **and restore**, a slash command, a minimap button whose position persists, and branded chat output. Every key works bare with assumed arguments and accepts an advanced form when you need more — see [[Declarative API]].
+
+`local RGX = _G.RGXFramework` remains available for à la carte use ([[Quick Start]]) — it is the escape hatch, not the front door.
 
 ---
 
@@ -14,9 +48,12 @@ RGX-Framework is a single `RequiredDeps` entry that provides events, timers, hoo
 |---|---|---|
 | Dependency model | Embed 8+ libraries per addon | One `RequiredDeps` entry |
 | Version conflicts | LibStub arbitration at runtime | Single shared instance |
-| Font management | LibSharedMedia + per-addon glue | Native registry, grouped dropdowns, style objects |
-| Option controls | AceGUI widgets + AceConfig tables | Direct widget factories, options panel builder |
-| Boilerplate | ~100 lines of setup per addon | `assert(_G.RGXFramework)` and go |
+| Addon setup | AceAddon + AceDB + AceConfig assembly | `RGXAddon "Name" { }` |
+| Options UI | AceConfig mega-tables → unstyled AceGUI | Small declarative tables → themed, db-bound controls |
+| Taint safety | Your problem | By construction — pcall-wrapped dispatch, lockdown guards, Midnight secret-aura handling |
+| Tooling | None | JSON schema + in-tree MCP server (validate/audit/generate) + in-game test suite |
+
+The full audited comparison lives in [`docs/ACE3-ANALYSIS.md`](https://github.com/DonnieDice/RGX-Framework/blob/main/docs/ACE3-ANALYSIS.md).
 
 ---
 
@@ -24,12 +61,7 @@ RGX-Framework is a single `RequiredDeps` entry that provides events, timers, hoo
 
 | Module | Global | Getter | Status |
 |---|---|---|---|
-| Core | `RGXFramework` | — | Active |
-| Events | (on Core) | — | Active |
-| Timers | (on Core) | — | Active |
-| Hooks | (on Core) | — | Active |
-| Combat Queue | (on Core) | — | Active |
-| Slash Commands | (on Core) | — | Active |
+| Core (events, timers, hooks, slash, combat queue, db) | `RGXFramework` | — | Active |
 | Fonts | `RGXFonts` | `RGX:GetFonts()` | Active |
 | Colors | `RGXColors` | `RGX:GetColors()` | Active |
 | ColorPicker | `RGXColorPicker` | `RGX:GetColorPicker()` | Active |
@@ -37,97 +69,45 @@ RGX-Framework is a single `RequiredDeps` entry that provides events, timers, hoo
 | Dropdowns | `RGXDropdowns` | `RGX:GetDropdowns()` | Active |
 | Design | `RGXDesign` | `RGX:GetDesign()` | Active |
 | UI | `RGXUI` | `RGX:GetUI()` | Active |
+| Tooltip | `RGXTooltip` | `RGX:GetTooltip()` | Active |
+| Auras | `RGXAuras` | `RGX:GetAuras()` | Active |
 | Minimap | `RGXMinimap` | `RGX:GetMinimap()` | Active |
 | Sound | `RGXSound` | `RGX:GetSound()` | Active |
 | DataBroker | `RGXDataBroker` | `RGX:GetDataBroker()` | Active |
-| PetBattles | `RGXPetBattles` | `RGX:GetPetBattles()` | Dormant † |
-| SharedMedia | `RGXSharedMedia` | `RGX:GetSharedMedia()` | Dormant † |
-| Combat | `RGXCombat` | `RGX:GetCombat()` | Dormant † |
-| Reputation | `RGXReputation` | `RGX:GetReputation()` | Dormant † |
+| SharedMedia | `RGXSharedMedia` | `RGX:GetSharedMedia()` | Active |
+| PetBattles | `RGXPetBattles` | `RGX:GetPetBattles()` | Active |
+| Combat | `RGXCombat` | `RGX:GetCombat()` | Active |
+| Reputation | `RGXReputation` | `RGX:GetReputation()` | Active |
 
-† Dormant modules are in-tree but not loaded by the XML loader since v1.5.18. Their `Get*()` accessors return `nil`. Re-enabling is a one-line XML change per module. See [[Dormant Modules]].
-
----
-
-## Quick Start
-
-```lua
--- MyAddon.toc
-## Interface: 120005
-## Title: MyAddon
-## RequiredDeps: RGX-Framework
-## SavedVariables: MyAddonDB
-
-MyAddon.lua
-```
-
-```lua
--- MyAddon.lua
-local RGX = assert(_G.RGXFramework, "MyAddon: RGX-Framework not loaded")
-
-RGX:OnReady(function()
-    local Fonts = RGX:GetFonts()
-    local path = Fonts:GetPath("Inter-Regular")
-    myText:SetFont(path, 14, "OUTLINE")
-end)
-```
-
-See [[Quick Start]] for the complete guide.
+All modules load from `RGX-Framework.xml`; the dormant tier was re-enabled in v2.0.0–v2.1.0.
 
 ---
 
 ## Wiki Pages
 
-### Core Systems
+### Start Here
 
-- [[Architecture]] — Load order, module registration, `...` varargs pattern, lifecycle, initialization, module interdependency graph
-- [[API Reference]] — Complete public API for every module with signatures, parameters, return values, and examples
-- [[Quick Start]] — Absolute minimum integration code, TOC setup, complete example addon
+- [[Declarative API]] — the `RGXAddon` front door: shipped keys, bare/advanced forms, controls, layout model
+- [[Quick Start]] — TOC setup, à la carte integration, complete examples
+- [[Architecture]] — load order, module registration, lifecycle
+- [[API Reference]] — full public API
 
 ### Module Deep-Dives
 
-- [[Fonts]] — Registry, 44 fonts, blocklist, style objects, apply helpers, dropdown schemas, UI controls, flag helpers, selectors, preview, file layout
-- [[Dropdowns]] — `CreateNestedDropdown`, item schema, `CopyItem`/`NormalizeItems`, auto-width, inline buttons, dual-schema design
-- [[Colors]] — Full color API, class/quality/power colors, palette, math functions, color picker widget, color wrapping
-- [[UI Controls]] — Every widget factory, options panel builder, tab system, scroll container, layout, reset controls
-- [[Textures]] — Statusbar registry, dropdown integration, LibSharedMedia import, apply helpers
-- [[Theming]] — Design palette, color usage, font conventions, backdrop templates, consistent UI patterns
-- [[Minimap]] — `CreateMinimapButton`, angle-based positioning, visibility toggle, DataBroker integration
-- [[Sound]] — Register, Play, variant playback, mute system, pack scanning, persistence, welcome sounds
-- [[DataBroker]] — `NewDataObject`, live proxy tables, optional LDB bridge
+- [[Fonts]] · [[Dropdowns]] · [[Colors]] · [[ColorPicker]] · [[UI Controls]] · [[Textures]] · [[Theming]] · [[Tooltip]] · [[Auras]] · [[Minimap]] · [[Sound]] · [[DataBroker]]
 
-### Dormant Modules
+### Tooling & Testing
 
-- [[Dormant Modules]] — Combat events, reputation/renown tracking, pet battle callbacks, SharedMedia scanning — full API, re-enabling instructions
+- [[RGX-MCP]] — the in-tree MCP server: validate, audit, and generate RGX addons (ships in the addon zip)
+- [[Testing]] — RGX-Hello, the reference addon and in-game visual test suite
 
 ### Guides
 
-- [[Migration]] — From Ace3, LibSharedMedia, manual font management, PB2 media system, BLU
-- [[Troubleshooting]] — Common issues and fixes, debug mode, diagnostic steps
+- [[Migration]] — from Ace3, LibSharedMedia, manual patterns
+- [[Troubleshooting]] — common issues, debug mode
 
 ---
 
-## Font Coverage
+## Versions
 
-| Category | Count | Selectable |
-|---|---|---|
-| Bundled (available) | 26 | Yes |
-| Bundled (blocked — corrupted assets) | 10 | No |
-| WoW default fonts | 8 | Yes |
-| **Total** | **~44** | **~34** |
-
-Blocked fonts: Audiowide, Cinzel, Merriweather (2), Montserrat (2), Orbitron, Oswald, Playfair Display (2). See [[Fonts#Blocklist]].
-
----
-
-## Compatibility
-
-- **Retail (11.x)** — Interface `120005`, primary target
-- **Classic Era / Cataclysm** — Not tested; most APIs are standard but dropdown templates differ
-- **WoW 11.0+** — Uses `MenuModifier`/`Menu`/`MenuUtility` for dropdowns where available
-
----
-
-## Version
-
-Current: **v1.6.0** · Interface: **120005** · See [Changelog](https://github.com/DonnieDice/RGX-Framework/blob/main/docs/CHANGES.md)
+Framework releases are tagged `vX.Y.Z` and packaged to CurseForge automatically; the canonical changelog is [`docs/CHANGES.md`](https://github.com/DonnieDice/RGX-Framework/blob/main/docs/CHANGES.md).

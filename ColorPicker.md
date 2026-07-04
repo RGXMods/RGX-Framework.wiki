@@ -1,96 +1,57 @@
-# ColorPicker Widget
+# ColorPicker — `RGXColorPicker`
 
-The ColorPicker module (`RGXColorPicker`) is a custom rectangular HSV color picker introduced in v2.0.0, replacing WoW's default circular picker with a Figma-style interface.
+A modern HSV color picker (`modules/colors/colorpicker.lua`) replacing WoW's default circular picker. Redesigned in v2.4.0 with a circular control vocabulary built on [[Theming|RGXDesign]] tokens: ring-and-fill drag handles, circular preset swatches and preview, themed focus states.
 
 ---
 
 ## Features
 
-- **Rectangular SV (Saturation-Value) box** — drag to select saturation and brightness
-- **Hue bar** — vertical slider for hue selection
-- **RGB inputs** — numeric fields for precise RGB values
-- **HEX input** — text field for hex color entry
-- **4 palettes** — Recent, Class, Quality, Basic color swatches
-- **History** — recent colors are saved and displayed
-- **Alpha support** — opacity slider
+- **Saturation/Value box** — drag to select saturation (white→hue, horizontal) and value (black overlay, vertical); ring-and-fill cursor tracks the live color
+- **Horizontal hue bar** — 6-segment true rainbow gradient with a circular drag handle
+- **Circular preview** of the current color
+- **HEX input** and **R/G/B inputs** (0–255) with primary-themed focus borders
+- **Preset palettes** — Class colors, Quality colors, Basic — as circular swatches with hover rings ("Recent" fills as you pick)
+- **OK / Cancel / ×** themed via `Design:CreateButton`; the panel is draggable
 
 ---
 
 ## API
 
-### `ColorPicker:Show(r, g, b, a, callback)`
-
-Show the color picker with an initial color:
+### `CP:Show(color, callback)`
 
 ```lua
-RGX:GetColorPicker():Show(0.5, 0.2, 0.8, 1.0, function(r, g, b, a)
-    print(string.format("Selected: %.2f, %.2f, %.2f, %.2f", r, g, b, a))
+local CP = RGX:GetColorPicker()
+CP:Show({ r = 0.5, g = 0.2, b = 0.8 }, function(r, g, b, a)
+    -- called on OK
 end)
 ```
 
-### `ColorPicker:Hide()`
+`color` is a `{r, g, b}` table (0–1 floats). `callback(r, g, b, a)` fires on **OK** only; Cancel and × close without calling it.
 
-Hide the color picker programmatically.
-
-### `ColorPicker:Get()` → `r, g, b, a`
-
-Get the current color values:
+### Via the declarative DSL
 
 ```lua
-local r, g, b, a = RGX:GetColorPicker():Get()
+options = {
+    General = {
+        { color = "accentColor", label = "Accent Color" },
+    },
+}
 ```
 
-### `ColorPicker:Set(r, g, b, a)`
+Binds a swatch control to `addon.db.accentColor` (`{r,g,b}`); clicking the swatch opens this picker. See [[Declarative API]].
 
-Set the color programmatically. Updates all UI elements:
+### Via UI controls (à la carte)
 
-```lua
-RGX:GetColorPicker():Set(1.0, 0.0, 0.0, 1.0)
-```
-
-### `ColorPicker:OnClose(callback)`
-
-Register a callback for when the picker is closed:
-
-```lua
-RGX:GetColorPicker():OnClose(function(r, g, b, a)
-    print("Final color:", r, g, b, a)
-end)
-```
+`UI:CreateColorPicker(parent, { key, label, storage, default, onChange })` — inline swatch + reset button, opens this picker on click. See [[UI Controls]].
 
 ---
 
-## Palette Tabs
+## Testing
 
-| Tab | Contents |
-|---|---|
-| Recent | Last 16 colors selected |
-| Class | All 13 class colors |
-| Quality | Item quality colors (Poor through Heirloom) |
-| Basic | Named palette colors (red, blue, green, etc.) |
+`/rgxcolor` (from [RGX-Hello](https://github.com/DonnieDice/RGX-Hello)) opens the picker directly; the Colors tab of `/rgxvisual` exercises the swatch controls, reset, and direct-open paths. See [[Testing]].
 
-Clicking a swatch sets the picker to that color immediately.
+## History
 
----
-
-## Keyboard Shortcuts
-
-| Key | Action |
-|---|---|
-| Escape | Close the picker |
-| Enter | Confirm and close |
-| Tab | Cycle between input fields |
-
----
-
-## Integration with Colors Module
-
-The Colors module's `OpenPicker` and `CreateColorPicker` methods delegate to the ColorPicker module internally. You rarely need to interact with `RGXColorPicker` directly — use `RGXColors` as the primary interface.
-
-```lua
--- Recommended: use Colors module
-RGX:GetColors():OpenPicker(r, g, b, callback)
-
--- Direct access (also works)
-RGX:GetColorPicker():Show(r, g, b, a, callback)
-```
+- **v2.4.0** — circular redesign (RGXDesign tokens, ring-and-fill handles, circular swatches/preview, focus states)
+- **v2.3.0** — first release that actually rendered: fixed six missing `BackdropTemplate` mixins that silently aborted construction, and completed two stub features (the hue-bar rainbow and the saturation gradient)
+- **v2.0.0** — module introduced
