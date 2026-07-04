@@ -1,211 +1,215 @@
-# Theming with Design Module
+# RGX Theming and Design System
 
-The Design module (`RGXDesign`) provides a cohesive visual palette, backdrop templates, and widget factories for building consistent addon UIs.
+Visual identity, color palette, textures, and styling conventions.
 
 ---
 
-## Color Palette
+## Design Palette (`RGXDesign`)
 
-| Key | Hex | Usage |
-|---|---|---|
-| `primary` | `#58be81` | Primary accent, active borders, highlights |
-| `accent` | `#bc6fa8` | Secondary accent, special elements |
-| `surface` | `#1a1a2e` | Surface/panel backgrounds |
-| `background` | `#16213e` | Main frame backgrounds |
-| `text` | `#e0e0e0` | Primary text color |
-| `subtext` | `#a0a0a0` | Muted/secondary text |
-| `success` | `#4caf50` | Success states, positive values |
-| `warning` | `#ff9800` | Warning states, caution |
-| `error` | `#f44336` | Error states, negative values |
-| `border` | `#333355` | Default border color |
-| `borderActive` | `#58be81` | Focused/active border (matches primary) |
-| `hover` | `#2a2a4e` | Hover highlight background |
-
-### Accessing Palette Colors
+`RGXDesign` provides a static color palette used across all RGX-family addons. Access colors directly:
 
 ```lua
 local Design = RGX:GetDesign()
+local primary = Design.Colors.primary    -- {r=0.345, g=0.745, b=0.506}
+local accent  = Design.Colors.accent     -- {r=0.737, g=0.435, b=0.659}
+```
+
+### Brand Colors
+
+| Key | Hex | RGB | Usage |
+|---|---|---|---|
+| `primary` | `#58be81` | Green | Brand identity, positive actions, `[RGX]` chat prefix |
+| `accent` | `#bc6fa8` | Purple | Brand secondary, highlights, active states |
+
+### Surface Colors
+
+| Key | Usage |
+|---|---|
+| `surface` | Panel and card backgrounds |
+| `background` | Main window / frame backgrounds |
+
+### Text Colors
+
+| Key | Usage |
+|---|---|
+| `text` | Primary text (light on dark) |
+| `subtext` | Secondary / dimmed text |
+
+### Semantic Colors
+
+| Key | Usage |
+|---|---|
+| `success` | Positive indicators (completed, enabled, etc.) |
+| `warning` | Caution indicators (pending, attention) |
+| `error` | Error / negative indicators (failed, disabled) |
+
+### Border Colors
+
+| Key | Usage |
+|---|---|
+| `border` | Default panel / widget borders |
+| `borderActive` | Focused / selected widget borders |
+| `hover` | Hover state highlights |
+
+---
+
+## Using Colors in Code
+
+### Via Design palette
+
+```lua
+local Design = RGX:GetDesign()
+local c = Design.Colors.primary
+myFontString:SetTextColor(c.r, c.g, c.b, c.a or 1)
+```
+
+### Via Colors module
+
+```lua
 local Colors = RGX:GetColors()
+Colors:ApplyText(myFontString, "primary")     -- if registered as named color
+Colors:ApplyStatusBar(myBar, "success")
+```
 
--- Via Design palette table
-local primary = Design.palette.primary  -- {r, g, b, a}
+### Wrapping text with colors
 
--- Via Colors module (some palette colors are mirrored)
-local success = Colors:Get("success")
+```lua
+local Colors = RGX:GetColors()
+local wrapped = Colors:Wrap("Hello", "primary")  -- |cff58be81Hello|r
+local classText = Colors:WrapClass("Hunter", "HUNTER")
+local qualText = Colors:WrapQuality("Epic", 4)
+```
+
+### Color math
+
+```lua
+local Colors = RGX:GetColors()
+local dimmed = Colors:Darken("primary", 0.3)      -- 30% darker
+local bright = Colors:Lighten("accent", 0.2)      -- 20% lighter
+local mid    = Colors:Lerp(Colors:Get("primary"), Colors:Get("accent"), 0.5)
+local health = Colors:Health(0.75)                  -- green → yellow → red gradient
 ```
 
 ---
 
-## Backdrop Templates
+## Visual Building Blocks
 
-### Variants
+`RGXDesign` provides helper methods for creating consistent UI elements:
 
-| Variant | Background | Border | Use Case |
-|---|---|---|---|
-| `dark` | surface + low alpha | border | Main frames, panels |
-| `panel` | background + medium alpha | border | Sub-panels, sections |
-| `solid` | background + full alpha | border | Solid containers |
-| `border` | transparent | borderActive | Border-only frames |
-
-### `Design:ApplyBackdrop(frame, variant)`
-
-Apply a backdrop template to any frame:
-
-```lua
-local Design = RGX:GetDesign()
-
-Design:ApplyBackdrop(myFrame, "dark")
-Design:ApplyBackdrop(myPanel, "panel")
-Design:ApplyBackdrop(myContainer, "solid")
-Design:ApplyBackdrop(myBorder, "border")
-```
-
-Each variant sets `SetBackdrop()` and `SetBackdropColor()` + `SetBackdropBorderColor()` with the palette values.
+- Panel backgrounds with the RGX surface color
+- Section headers using brand fonts and primary/accent colors
+- Consistent border styling with `border` and `borderActive`
 
 ---
 
-## Widget Factories
+## Font Styling Conventions
 
-### `Design:CreateFrame(parent, opts)` → `Frame`
+### RGX default font
 
-Create a styled frame with backdrop already applied:
+`Inter-Regular` at 12pt with no flags. This is the framework default set in `config.lua`.
 
-```lua
-local frame = Design:CreateFrame(parent, {
-    width = 400,
-    height = 300,
-    backdrop = "dark",  -- default: "dark"
-})
-```
+### Template styles
 
-### `Design:CreateButton(parent, opts)` → `Button`
-
-Create a styled button:
+| Template | Font | Size | Flags | Use |
+|---|---|---|---|---|
+| `header` | Inter-Bold | 18 | — | Section headers |
+| `title` | Inter-Bold | 14 | — | Panel titles |
+| `small` | Inter-Regular | 10 | — | Captions, dimmed text |
+| `default` | Inter-Regular | 12 | — | Body text |
 
 ```lua
-local btn = Design:CreateButton(parent, {
-    text = "Click Me",
-    width = 120,
-    height = 28,
-    onClick = function()
-    print("Clicked!")
-    end,
-})
+local fs = Fonts:FromTemplate(parent, "title", "My Panel Title")
 ```
 
-The button uses the primary color for hover state and palette colors for text/border.
-
-### `Design:CreateSectionHeader(parent, text)` → `FontString`
-
-Create a styled section header with the primary accent color:
-
-```lua
-local header = Design:CreateSectionHeader(parent, "Appearance")
-header:SetPoint("TOPLEFT", 10, -10)
-```
-
-### `Design:CreateDivider(parent)` → `Texture`
-
-Create a horizontal divider line using the border color:
-
-```lua
-local divider = Design:CreateDivider(parent)
-divider:SetPoint("TOPLEFT", 10, -30)
-divider:SetPoint("TOPRIGHT", -10, -30)
-```
-
-### `Design:CreateSection(parent, opts)` → `Frame`
-
-Create a section container with header and padding:
-
-```lua
-local section = Design:CreateSection(parent, {
-    title = "Font Settings",
-    padding = 10,
-})
--- Add controls to section
-UI:CreateSlider(section, { label = "Size", min = 8, max = 24 })
-```
-
-### `Design:RGBToHex(r, g, b)` → `string`
-
-Convert RGB values (0-1 range) to a hex string:
-
-```lua
-local hex = Design:RGBToHex(0.345, 0.745, 0.506)
--- → "58be81"
-```
-
----
-
-## Font Conventions
-
-When theming with RGXDesign, use these font conventions for consistency:
-
-| Element | Recommended Font | Size | Flags |
-|---|---|---|---|
-| Main title | Inter-Bold | 18-24 | OUTLINE or THICKOUTLINE |
-| Section header | Inter-SemiBold | 14-16 | OUTLINE |
-| Body text | Inter-Regular | 11-13 | "" |
-| Small/caption | Inter-Light | 9-10 | "" |
-| Button text | Inter-Medium | 12-13 | OUTLINE |
-| Tooltip | Inter-Regular | 12 | "" |
+### Style objects for consumers
 
 ```lua
 local Fonts = RGX:GetFonts()
-Fonts:FromTemplate(titleText, "title")
-Fonts:FromTemplate(bodyText, "body")
-Fonts:FromTemplate(smallText, "small")
+local style = Fonts:CreateStyle({
+    font = "Inter-Regular",
+    size = 13,
+    flags = "OUTLINE",
+    color = "primary",       -- resolved from Design.Colors
+    justifyH = "LEFT",
+})
+Fonts:ApplyStyle(myFontString, style)
 ```
 
 ---
 
-## Combined Theming Example
+## Statusbar Textures
 
 ```lua
-local RGX = _G.RGXFramework
-RGX:OnReady(function()
-    local Design = RGX:GetDesign()
-    local Fonts = RGX:GetFonts()
-    local Colors = RGX:GetColors()
-    local UI = RGX:GetUI()
-
-    -- Main frame
-    local frame = Design:CreateFrame(UIParent, {
-        width = 350,
-        height = 250,
-        backdrop = "dark",
-    })
-    frame:SetPoint("CENTER")
-
-    -- Section
-    local section = Design:CreateSection(frame, {
-        title = "Settings",
-        padding = 12,
-    })
-    section:SetPoint("TOPLEFT", 10, -10)
-    section:SetPoint("BOTTOMRIGHT", -10, 10)
-
-    -- Header
-    local header = Design:CreateSectionHeader(section, "Configuration")
-    header:SetPoint("TOPLEFT", 0, 0)
-
-    -- Divider
-    local divider = Design:CreateDivider(section)
-    divider:SetPoint("TOPLEFT", 0, -20)
-    divider:SetPoint("TOPRIGHT", 0, -20)
-
-    -- Controls
-    UI:CreateToggle(section, {
-        label = "Enable",
-        value = true,
-        onChange = function(v) print("Toggled:", v) end,
-    })
-
-    -- Colored text
-    local status = section:CreateFontString(nil, "OVERLAY")
-    Fonts:Apply(status, "Inter-Regular", 12, "")
-    status:SetPoint("BOTTOMLEFT", 0, 0)
-    status:SetText(Colors:Wrap("Ready", "success"))
-end)
+local Textures = RGX:GetTextures()
+Textures:ApplyToStatusBar(myBar, "Smooth")      -- apply by name
+Textures:ImportLibSharedMedia()                   -- pull in LSM textures
 ```
+
+Default texture: `"Blizzard"`.
+
+---
+
+## Consistent UI Patterns
+
+### Options panel
+
+```lua
+local panel = RGX:Options({
+    title = "My Addon",
+    tabs = {
+        { text = "General", content = function(parent)
+            RGX:Toggle(parent, { label = "Enable", value = true, onChange = function(v) end })
+            RGX:Slider(parent, { label = "Size", min = 8, max = 32, step = 1, value = 14, onChange = function(v) end })
+            RGX:Section(parent, { title = "Fonts" })
+            RGX:GetFonts():AttachFontSelector(parent, db, "fontFamily")
+        end },
+    },
+})
+```
+
+### Minimap button with brand colors
+
+```lua
+RGX:CreateMinimapButton({
+    name = "MyAddonMinimap",
+    icon = "Interface\\AddOns\\MyAddon\\media\\logo.tga",
+    tooltip = {
+        title = Colors:Wrap("My Addon", "primary"),
+        lines = {
+            { left = Colors:Wrap("Left-Click", "primary"), right = "Open options" },
+            { left = Colors:Wrap("Drag", "accent"), right = "Reposition" },
+        },
+    },
+    onLeftClick = function() panel:Open() end,
+})
+```
+
+### Dropdown with semantic color
+
+```lua
+local Drops = RGX:GetDropdowns()
+local dd = Drops:CreateNestedDropdown(parent, {
+    label = "Priority",
+    items = {
+        { text = "High",   value = "high",   colorCode = Colors:GetHex("error") },
+        { text = "Medium", value = "medium", colorCode = Colors:GetHex("warning") },
+        { text = "Low",    value = "low",    colorCode = Colors:GetHex("success") },
+    },
+    onChange = function(value) end,
+})
+```
+
+---
+
+## Icon and Texture Paths
+
+Framework media layout:
+
+```
+media/
+├── fonts/          — bundled font files (.ttf, .otf)
+├── logo.tga        — framework icon (used in TOC IconTexture)
+└── textures/       — statusbar textures
+```
+
+Consumer addons should use their own `media/` directories and reference icons via full `Interface\\AddOns\\AddonName\\media\\...` paths.

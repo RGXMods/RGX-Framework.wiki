@@ -1,6 +1,15 @@
 # Declarative API — `RGXAddon`
 
-The authoring surface for RGX addons, governed by **THE SIMPLICITY CONTRACT**: evolution is additive-only — what you write today keeps working forever. The machine-checkable shape lives in [`schemas/rgx-addon.schema.json`](https://github.com/DonnieDice/RGX-Framework/blob/main/schemas/rgx-addon.schema.json), with keys annotated `x-rgx-ships: "today"` (implemented) or `"tier4"` (frozen target). The repo's [`docs/DECLARATIVE-API.md`](https://github.com/DonnieDice/RGX-Framework/blob/main/docs/DECLARATIVE-API.md) is the canonical copy of this page.
+The authoring surface for RGX addons. Governed by **THE SIMPLICITY CONTRACT**
+(`docs/DECLARATIVE-DSL.md`, `dsl` branch): evolution is additive-only — what
+you write today keeps working forever. The machine-checkable shape lives in
+[`schemas/rgx-addon.schema.json`](../schemas/rgx-addon.schema.json); keys are
+annotated `x-rgx-ships: "today"` (implemented) or `"tier4"` (frozen target).
+
+This page documents **what ships today**, verified against
+`core/core.lua` (`RGX.Addon`, `_G.RGXAddon`).
+
+---
 
 ## Entry point
 
@@ -9,27 +18,35 @@ RGXAddon("MyAddon", { ... })
 RGXAddon "MyAddon" { ... }     -- curried form; identical
 ```
 
-`RGXAddon` is a global the framework provides — `## RequiredDeps: RGX-Framework` guarantees it exists before your file runs. Returns the addon object.
+`RGXAddon` is a global the framework provides — `## RequiredDeps:
+RGX-Framework` guarantees it exists before your file runs. Returns the addon
+object. `local RGX = assert(_G.RGXFramework, ...)` remains available as the
+escape hatch for à la carte use; it is not the front door.
 
 ## The rule: bare forms assume, advanced forms unlock
 
-Every key works bare with assumed arguments, and accepts an advanced form when you need more — one vocabulary, no second API. `minimap = true` assumes an icon, a left-click that opens your panel, and angle persistence to `addon.db`; `minimap = { icon = ..., onRightClick = ... }` unlocks the rest.
+Every key works bare with assumed arguments, and accepts an advanced form when
+you need more — one vocabulary, no second API. `minimap = true` assumes an
+icon, a left-click that opens your panel, and angle persistence to `addon.db`;
+`minimap = { icon = ..., onRightClick = ... }` unlocks the rest. If you find
+yourself needing an argument the bare form should have assumed, that is a
+framework bug — report it.
 
-## Shipped keys
+## Options table — shipped keys
 
 | Key | Bare form | Advanced form |
 |---|---|---|
 | `slash` | string \| string[] — registers `/cmd`; assumed handler opens the options panel | same table + `handler = function(addon, msg)` |
-| `minimap` | `true` (default icon) \| string (icon path) — assumed left-click opens the panel; dragged angle persists to `addon.db` | full opts table (`tooltip`, `defaultAngle`, `onRightClick`, `onCtrlRight`, ...) |
-| `db` | table of profile defaults; creates `addon.db` on ADDON_LOADED. SavedVariables name assumes `<Name>DB` with non-identifier characters stripped — declare it in your TOC | `dbName` override; `global`; `onSwitch` |
-| `options` | `TabName = { controls... }`; builds a tabbed panel with db-bound controls (save **and** restore) | per-control keys below; Tier 4 adds `columns` and multi-page tabs |
-| `title` | assumes the addon name | string override |
+| `minimap` | `true` (default icon) \| string (icon path) — assumed left-click opens the panel; dragged angle persists to `addon.db` | full opts table passed through to the minimap module (`tooltip`, `defaultAngle`, `onRightClick`, `onCtrlRight`, ...) |
+| `db` | table of profile defaults; creates `addon.db` on ADDON_LOADED. SavedVariables name assumes `<Name>DB` with non-identifier characters stripped (`"RGX-Hello"` → `RGXHelloDB`) — declare it in your TOC | `dbName` overrides the name; `global` (cross-character), `onSwitch` (profile-switch callback) |
+| `options` | `TabName = { controls... }`; requires `db`; builds a tabbed panel with db-bound controls (automatic save **and** restore) | per-control advanced keys below; Tier 4 adds `columns` and multi-page tabs |
+| `title` | — | Panel title; assumes the addon name |
 | `welcome` | string printed with the branded prefix on load | — |
-| `onInit` | function(addon), runs after `db`/`options` exist — the imperative escape hatch | — |
-| `brand` | assumes `58be81` | hex string (no `#`) |
-| `table` | — | use an existing table as the addon object |
+| `onInit` | function(addon), runs on ADDON_LOADED after `db`/`options` exist — the imperative escape hatch | — |
+| `brand` | — | Hex color (no `#`) for the chat prefix; assumes `58be81` |
+| `table` | — | Use an existing table as the addon object |
 
-## Controls
+## Controls (table forms, shipped)
 
 ```lua
 { section = "Header Text" }
@@ -40,29 +57,41 @@ Every key works bare with assumed arguments, and accepts an advanced form when y
 { button = "Button Text", action = function() ... end, width = 120, height = 22 }
 ```
 
-Only the db key is required — labels assume the capitalized key, slider range assumes 0–100, color default assumes the db default. Persistence *and visual restore* are not the author's job.
+Only the db key is required — labels assume the capitalized key, slider range
+assumes 0–100, color default assumes the db default for that key. Every
+control reads its initial state from `addon.db` and writes changes back —
+persistence *and visual restore* are not the author's job.
 
 ## Layout model
 
-One composable vocabulary, top to bottom: **panel → main page + tabs → tabs can be multi-paged → 1–2 column card grid → rows/cards holding the widgets**. What ships today is panel → tabs → a single column of controls; Tier 4 implements the rest (`columns = 1|2|3` and multi-page tabs) without changing anything you write today.
+One composable vocabulary, top to bottom (proven in BLU): **panel → main page
++ tabs → tabs can be multi-paged → 1–2 column card grid → rows/cards holding
+the widgets**. What ships today is panel → tabs → a single column of controls;
+Tier 4 implements the rest of the hierarchy (`columns = 1|2|3` — 1–2 is the
+BLU-proven range — and multi-page tabs) without changing anything you write
+today.
 
 ## The addon object
 
-Scoped plumbing on the returned object, all routed through the framework's taint-safe paths:
+Returned by `RGXAddon`. Everything is scoped to the addon (auto-generated
+handler ids) and routed through the framework's taint-safe paths:
 
-```lua
-onInit = function(self)
-    self:RegisterEvent("PLAYER_LOGIN", function() self:Print("Ready!") end)
-    self:After(2, function() ... end)
-    self:Every(30, function() self:Scan() end)
-    self:Print("branded chat output")
-end
-```
+| Method | Notes |
+|---|---|
+| `addon:Print(msg)` / `Warn(msg)` / `Error(msg)` | Branded chat output |
+| `addon:RegisterEvent(event, fn, id?)` / `UnregisterEvent(event, id?)` | Scoped WoW events |
+| `addon:RegisterUnitEvent(event, unit, fn, id?)` / `UnregisterUnitEvent(event, id?)` | Scoped unit events |
+| `addon:RegisterMessage(msg, fn, id?)` / `UnregisterMessage` / `SendMessage` (`Emit`) | Internal message bus |
+| `addon:After(sec, fn)` / `Every(sec, fn)` / `CancelTimer(t)` | Framework timers |
+| `addon.db` | The database proxy (after ADDON_LOADED) — see API.md → Database & Profiles |
+| `addon.panel` | The options panel (when `options` was given); `addon.panel:Open()` |
 
-## Tier 4 (contract-frozen, not yet implemented)
+## Coming in Tier 4 (frozen contract — see DECLARATIVE-DSL.md)
 
-Human trigger words (`on = { levelup = fn }`), one-line control strings (`"slider volume 0-100"`), card-grid layouts, and multi-page tabs. These validate against the schema but do not run yet — [[RGX-MCP]]'s `rgx_validate_addon` flags them.
+- `on = { levelup = fn, ["quest.turnin"] = fn, ... }` — human trigger words, never WoW event names
+- `every = { scan = { 30, fn } }` — named repeating timers
+- One-line control strings: `"toggle enabled"`, `"slider volume 0-100"`
+- `options.columns = 1|2|3` — card-grid layouts
+- Inference: `slash` defaults to the lowercase addon name
 
-## Reference implementation
-
-[RGX-Hello](https://github.com/DonnieDice/RGX-Hello) is the canonical example — the smallest complete RGX addon, plus the framework's in-game test suite. See [[Testing]].
+Everything above is additive; nothing on this page changes meaning.

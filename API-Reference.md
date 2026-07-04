@@ -2,9 +2,9 @@
 
 Complete public API by module. See individual module docs for deeper detail:
 
-- [docs/FONTS.md](FONTS.md) â€” font system
-- [docs/DROPDOWNS.md](DROPDOWNS.md) â€” dropdown system
-- [docs/ARCHITECTURE.md](ARCHITECTURE.md) â€” load order, module system, lifecycle
+- [docs/FONTS.md](Fonts) — font system
+- [docs/DROPDOWNS.md](Dropdowns) — dropdown system
+- [docs/ARCHITECTURE.md](Architecture) — load order, module system, lifecycle
 
 ---
 
@@ -47,6 +47,8 @@ Complete public API by module. See individual module docs for deeper detail:
 | `RGX:GetSharedMedia()` | RGXSharedMedia |
 | `RGX:GetCombat()` | RGXCombat |
 | `RGX:GetReputation()` | RGXReputation |
+| `RGX:GetAuras()` | RGXAuras |
+| `RGX:GetTooltip()` | RGXTooltip |
 | `RGX:GetAchievement()` | RGXAchievement |
 | `RGX:GetLevelUp()` | RGXLevelUp |
 | `RGX:GetCollectibles()` | RGXCollectibles |
@@ -101,6 +103,7 @@ local prefix = RGX:CreateChatPrefix({
 | `RGX:ColorPicker(parent, opts)` | Shortcut for `UI:CreateColorPicker` |
 | `RGX:Section(parent, opts)` | Shortcut for `UI:CreateSection` |
 | `RGX:Label(parent, opts)` | Shortcut for `UI:CreateLabel` |
+| `RGX:Font(fontString, name?, size?, flags?)` | One-call font application — `RGX:Font(text)` alone uses the framework default font/size/flags; override any subset. Shortcut for `Fonts:Quick` |
 | `RGX:PlaySound(id, channel)` | Lookup path via SharedMedia and play |
 | `RGXAddon(name, opts)` / `RGXAddon "Name" { }` | Global addon factory (wraps `RGX.Addon`; curried form supported). The front door per the Simplicity Contract |
 | `RGX.Addon(name, opts)` | The factory itself — `slash`, `minimap`, `db`, `options`, `welcome`, `onInit`; returns the addon object with scoped event/timer/print methods |
@@ -137,7 +140,7 @@ local prefix = RGX:CreateChatPrefix({
 | `RGX:UnregisterUnitEvent(event, id)` | Remove a specific unit-event handler |
 | `RGX:UnregisterAllUnitEvents(id)` | Remove all unit-event handlers for an ID |
 
-Callback signature: `function(event, unit, ...)` â€” the unit token is always the second argument, matching WoW's native unit event signature.
+Callback signature: `function(event, unit, ...)` — the unit token is always the second argument, matching WoW's native unit event signature.
 
 ### Messages
 
@@ -172,7 +175,7 @@ emitter:Fire(signal, ...)
 | `RGX:CancelAllTimers()` | Cancel all active timers |
 | `RGX:CreateTimer(duration, callback, repeating, label)` | Low-level; returns timer table |
 
-`Every` callback signature: `function(timer)` â€” repeating timers can cancel themselves.
+`Every` callback signature: `function(timer)` — repeating timers can cancel themselves.
 
 ---
 
@@ -253,7 +256,7 @@ The proxy returned by `NewDatabase` carries profile CRUD (verified against `core
 | `db:Get(path, fallback)` / `db:Set(path, value)` | Dotted-path access on the active profile |
 | `db:SerializeProfile(name)` | Export one profile as a string |
 
-Never overwrite the proxy (`db = something`) â€” internal fields are metamethod-guarded.
+Never overwrite the proxy (`db = something`) — internal fields are metamethod-guarded.
 
 ---
 
@@ -309,7 +312,7 @@ Never overwrite the proxy (`db = something`) â€” internal fields are metame
 
 ## Fonts (`RGXFonts`)
 
-See [docs/FONTS.md](FONTS.md) for complete documentation.
+See [docs/FONTS.md](Fonts) for complete documentation.
 
 ### Registry
 
@@ -414,7 +417,7 @@ See [docs/FONTS.md](FONTS.md) for complete documentation.
 | `Colors:GetRGB(name)` | Returns r, g, b (multi-return) |
 | `Colors:GetHex(name)` | Returns `"#RRGGBB"` |
 | `Colors:GetClass(className)` | Class color table |
-| `Colors:GetQuality(quality)` | Quality color table (0â€“5) |
+| `Colors:GetQuality(quality)` | Quality color table (0–5) |
 | `Colors:GetPower(powerType)` | Power type color table |
 
 ### Text Wrapping
@@ -521,7 +524,7 @@ Called via `Colors:OpenPicker()` or `Colors:CreateColorPicker()`. Not typically 
 
 ## Dropdowns (`RGXDropdowns`)
 
-See [docs/DROPDOWNS.md](DROPDOWNS.md) for complete documentation.
+See [docs/DROPDOWNS.md](Dropdowns) for complete documentation.
 
 | Method | Description |
 |---|---|
@@ -553,16 +556,16 @@ See [docs/DROPDOWNS.md](DROPDOWNS.md) for complete documentation.
 |---|---|---|
 | `primary` | `#58be81` | Brand green |
 | `accent` | `#bc6fa8` | Brand purple |
-| `surface` | â€” | Panel backgrounds |
-| `background` | â€” | Main backgrounds |
-| `text` | â€” | Primary text |
-| `subtext` | â€” | Secondary text |
-| `success` | â€” | Positive indicators |
-| `warning` | â€” | Caution indicators |
-| `error` | â€” | Error/negative indicators |
-| `border` | â€” | Default borders |
-| `borderActive` | â€” | Focused borders |
-| `hover` | â€” | Hover highlights |
+| `surface` | — | Panel backgrounds |
+| `background` | — | Main backgrounds |
+| `text` | — | Primary text |
+| `subtext` | — | Secondary text |
+| `success` | — | Positive indicators |
+| `warning` | — | Caution indicators |
+| `error` | — | Error/negative indicators |
+| `border` | — | Default borders |
+| `borderActive` | — | Focused borders |
+| `hover` | — | Hover highlights |
 
 Access via `Design.Colors.primary`, `Design.Colors.accent`, etc.
 
@@ -579,9 +582,9 @@ Access via `Design.Colors.primary`, `Design.Colors.accent`, etc.
 | `UI:CreateTextureDropdown(parent, opts)` | Texture selector dropdown |
 | `UI:OpenFontMenu(anchor, opts)` | Pop-up font menu |
 | `UI:CreateColorPicker(parent, opts)` | Inline color swatch + picker |
-| `UI:CreateSlider(parent, opts)` | Numeric slider |
+| `UI:CreateSlider(parent, opts)` | Numeric slider (`suffix` appends to the displayed value, e.g. `"%"`) |
 | `UI:CreateToggle(parent, opts)` | Checkbox toggle |
-| `UI:CreateLabel(parent, opts)` | Text label |
+| `UI:CreateLabel(parent, opts)` | Text label (pass `width` to enable word wrap for long text; omit for single-line) |
 | `UI:CreateCheckBox(parent, opts)` | Checkbox with label |
 | `UI:CreateDropdown(parent, opts)` | Generic dropdown |
 | `UI:CreateResetButton(parent, callback)` | Reset button |
@@ -720,6 +723,40 @@ Reputation and renown tracking, normalized across expansions.
 | `Rep:Scan()` / `Rep:CheckChanges()` | Snapshot / diff scan |
 | `Rep:GetAll()` / `Rep:Get(factionID)` / `Rep:GetByName(name)` | Lookup |
 | `Rep:IsMaxed(factionID)` / `Rep:GetRenown()` | Query state |
+
+---
+
+## Auras (`RGXAuras`)
+
+Taint-safe aura scanning and watching, built against the Midnight 12.0.7 generated API docs. Midnight's **secret auras** make comparing aura fields on restricted units a taint vector — this module keeps every such comparison behind an internal pcall boundary, so on restricted units queries simply return `nil`/`false` instead of tainting.
+
+| Method | Description |
+|---|---|
+| `Auras:HasPlayerAura(spellId)` / `GetPlayerAura(spellId)` | Player fast path via `C_UnitAuras.GetPlayerAuraBySpellID` (AllowedWhenTainted — always safe) |
+| `Auras:HasAura(spellId, unit)` / `GetAura(spellId, unit)` | Any unit (`unit` defaults `"player"`); returns nil/false on secret-restricted units by design |
+| `Auras:IterateAuras(unit, filter, fn)` | Enumerate via `GetAuraDataByIndex`; `filter` is an AuraFilters string or nil for HELPFUL+HARMFUL; return `false` from `fn` to stop |
+| `Auras:WatchUnit(unit)` / `UnwatchUnit(unit)` | Maintain an incremental `UNIT_AURA` cache for a unit (instance IDs are never secret). Player is watched by default |
+| `Auras:GetAuraByInstanceID(unit, id)` | Cached lookup for watched units, live lookup otherwise |
+| `Auras:OnApplied(fn)` | `fn(unit, auraData)` — fires for watched units |
+| `Auras:OnRemoved(fn)` | `fn(unit, auraInstanceID)` |
+| `Auras:OnUpdated(fn)` | `fn(unit, auraData)` |
+
+All `On*` registrars return an unsubscribe closure.
+
+---
+
+## Tooltip (`RGXTooltip`)
+
+Tooltip composition and native-tooltip augmentation. Generalizes the `SetOwner → ClearLines → AddLine/AddDoubleLine × N → Show` boilerplate found across every consumer that hand-builds hover tooltips (BattlePetUtility alone has 71 such call sites), and safely wraps Blizzard's `TooltipDataProcessor` — whose dispatch is **not** pcall-wrapped by Blizzard, so one addon's uncaught error can otherwise break tooltip rendering for every addon.
+
+| Method | Description |
+|---|---|
+| `Tip:Show(anchorFrame, opts)` | Compose and show a tooltip in one call. `opts`: `anchor` (default `"ANCHOR_RIGHT"`), `offsetX`/`offsetY`, `title`, `lines` (array of `string` \| `{ text, r, g, b, wrap }` \| `{ left, right }` for a double-line) |
+| `Tip:Hide()` | `GameTooltip:Hide()` |
+| `Tip:Attach(frame, builder)` | Wires `OnEnter`/`OnLeave` in one call; `builder(frame)` returns the `opts` table for `Show`, or `nil` to skip |
+| `Tip:HookNative(typeName, callback)` | Append to Blizzard's native item/spell/unit/aura/pet/mount/macro tooltip. `typeName` is a human word, never `Enum.TooltipDataType`; `callback(tooltip, data)` is pcall-wrapped, and each type registers with Blizzard exactly once no matter how many consumers hook it |
+
+Valid `HookNative` type names: `item`, `spell`, `unit`, `aura`, `pet`, `mount`, `macro`.
 
 ---
 
