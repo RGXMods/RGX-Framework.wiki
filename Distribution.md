@@ -80,10 +80,20 @@ repository folders such as `tools/`, `schemas/`, or `docs/` into AddOns.
 ## Source-Only Tooling
 
 Schemas, documentation, reference tools, and the temporary MCP conformance
-fixture remain available only in the source repository. Public API, MCP, editor,
-and contract-bundle distribution belongs to the future RGX Studio product.
+fixture remain available only in the source repository. The public runtime Lua
+API ships inside the framework addon. Shared contract and authoring logic remain
+framework-owned; future Studio-specific services, adapters, and editor application
+distribution are separate from this player archive. MCP is optional tooling,
+not a runtime dependency. See [[RGX-MCP]] for the layer comparison.
 
 ## Local Verification
+
+The shared GitLab include explicitly selects `addon:validate` for merge-request
+pipelines as well as normal branch/tag pipelines. Contract and mirror jobs keep
+their mandatory validation dependency; mirror jobs never run for MRs. The
+source-rule regression check covers Framework and consuming-addon repositories:
+`npm --prefix tools/ci run gitlab-ci-check`. Actual MR pipeline/job success is
+also required; a valid branch pipeline or lint result alone is not MR evidence.
 
 From a framework source checkout:
 
