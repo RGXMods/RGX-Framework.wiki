@@ -24,6 +24,7 @@
 ### Reference
 - [[API-Reference]]
 - [[Architecture]]
+- [[Compatibility-Verification]]
 
 ### Tooling
 - [[RGX-MCP]]
