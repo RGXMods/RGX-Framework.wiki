@@ -252,7 +252,7 @@ Callback signature: `function(original, self, ...) return original(self, ...) en
 
 | Method | Description |
 |---|---|
-| `RGX:NewDatabase(name, defaults, opts)` | Profile-aware SavedVariables proxy with metamethod access; `opts`: `{ global, onSwitch }` |
+| `RGX:NewDatabase(name, defaults, opts)` | Profile-aware SavedVariables proxy with metamethod access; `opts`: `{ global, char, profileIsGlobal, legacyFlat, onSwitch }`. `legacyFlat=true` migrates an older flat settings table into the Default profile instead of discarding or aliasing it. |
 | `RGX:DB(name, defaults)` | Simple (non-profile) SavedVariables table with deep-merged defaults |
 | `RGX:GetDB()` | The framework's own `RGXFrameworkDB` reference |
 | `RGX:DBGet(db, path, fallback)` / `RGX:DBSet(db, path, value)` | Dotted-path get/set (`"a.b.c"`) |
@@ -857,4 +857,4 @@ Milestone/progression modules. Each method registers a pcall-wrapped callback. U
 | Prey (`RGXPrey`) | `OnHuntStarted(fn)`, `OnAmbush(fn)`, `OnCapped(fn)`, `OnComplete(fn)` |
 
 As of **v2.1.0** every module above is loaded by the XML loader. There are no dormant modules.
-> **Stable:** v2.7.13.
+> **Beta:** v2.7.14-beta.1; stable remains v2.7.13.
