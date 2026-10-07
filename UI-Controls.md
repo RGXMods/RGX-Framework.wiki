@@ -197,8 +197,9 @@ Create a styled label using the theme's named sizes and colors.
 | `opts.text` | string | Yes | — | Label text |
 | `opts.size` | string | No | `"normal"` | `"small"` \| `"normal"` \| `"large"` |
 | `opts.color` | string | No | `"normal"` | `"normal"` \| `"muted"` \| `"accent"` \| `"red"` \| `"green"` \| `"yellow"` (theme tokens) |
-| `opts.width` | number | No | — | **Enables word wrap** at this width — required for long text, which otherwise renders past the parent frame's edge on a single line |
-| `opts.justify` | string | No | `"LEFT"` | Horizontal justify (only with `width`) |
+| `opts.width` | number | No | — | **Enables word wrap** at this fixed width — required for long text, which otherwise renders past the parent frame's edge on a single line |
+| `opts.wrap` | boolean | No | `false` | **Enables word wrap** without a fixed width — flow layouts clamp the label to the row and supply the width |
+| `opts.justify` | string | No | `"LEFT"` | Horizontal justify (only with `width` or `wrap`) |
 
 ```lua
 local hint = UI:CreateLabel(parent, {
@@ -234,14 +235,19 @@ local cp = UI:CreateColorPicker(parent, {
 })
 ```
 
+The returned control exposes `:Refresh()`, which re-reads `storage[key]` and
+repaints the swatch; it runs before the picker opens and on show, so a peer
+that wrote storage directly is reflected without a stale swatch.
+
 ---
 
 ### `UI:CreateColorPickerCard(parent, opts)` → `Frame`
 
-The **embeddable** color picker — the full SV-box + hue-bar + preview + hex
-inline as a card, for placing directly in an options tab (instead of the popup
-swatch). Multi-instance with its own state; bound to `storage[key] = {r,g,b}`.
-Click or **drag** the SV box and hue bar to pick.
+The **embeddable** color picker — the full honeycomb spectrum + vertical
+brightness bar + live Class Colors row + preview + hex inline as a card, for
+placing directly in an options tab (instead of the popup swatch). Multi-instance
+with its own state; bound to `storage[key] = {r,g,b}`.
+Click or **drag** the honeycomb and brightness bar to pick.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -251,7 +257,10 @@ Click or **drag** the SV box and hue bar to pick.
 | `opts.width` | number | No | 220 | Card width |
 | `opts.onChange` | function | No | — | `onChange(r, g, b)` on every change |
 
-Returns the widget frame, with `:SetColor(r,g,b)` / `:GetColor()`.
+Returns the widget frame, with `:SetColor(r,g,b)` / `:GetColor()`. Call
+`:Refresh()` to re-read `storage[key]` and repaint without writing storage or
+firing `onChange` (it also re-projects on show), so peer or theme changes are
+reflected.
 
 ```lua
 local card = UI:CreateColorPickerCard(container, {
@@ -546,6 +555,20 @@ Force-refresh the currently visible tab:
 
 ```lua
 panel:Refresh()
+```
+
+#### `panel:SetTheme(config)`
+
+Apply the panel's colors at runtime. Repaints the accent line (accent color
+only when the panel theme opts in with `accentHeader = true`, else primary),
+version label and tab styling (primary color) from `panel.theme`, and
+rebuilds/refreshes tab content under
+that theme, without mutating the shared global theme (it is scoped and
+restored, exactly like construction). Accepts the same named or array color
+forms as `Design:SetTheme`:
+
+```lua
+panel:SetTheme({ primary = { r = 0.35, g = 0.75, b = 0.51 } })
 ```
 
 ---

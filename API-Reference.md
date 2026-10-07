@@ -498,15 +498,15 @@ Colors:OpenPicker({
 
 ## ColorPicker (`RGXColorPicker`)
 
-Custom rectangular HSV color picker widget. Features:
+Custom HSV color picker widget. Features:
 
-- Figma-style rectangular selector (saturation/value box)
-- Hue bar
+- Flat-top hexagonal honeycomb spectrum (hue by angle, saturation by ring distance, white centre) that stays at full value so every color stays readable
+- Vertical brightness bar shaded to black, using the current saturation, that retains hue/saturation at black
+- Live Class Colors row from `RAID_CLASS_COLORS`
 - RGB and HEX input fields
-- Color history
-- Class, quality, and basic palettes
+- Quality and Basic preset palettes
 
-Called via `Colors:OpenPicker()` or `Colors:CreateColorPicker()`. Not typically used directly.
+Open it with `RGX:GetColorPicker():Show(color, callback, opts)` or a `UI:CreateColorPicker()` swatch. `opts` may set `classes`, `preview`, `rgb`, or `presets` to `false` to hide that section for this consumer; hidden sections collapse and the panel shrinks to fit, and a later `Show` without `opts` restores every section. `opts.scale` (positive number) uniformly shrinks the dialog for compact consumers and resets to `1` when absent. `Colors:OpenPicker()` and `Colors:CreateColorPicker()` use Blizzard's picker instead.
 
 ---
 
@@ -691,7 +691,7 @@ Dragged offsets are written to both the consumer `storage[offsetKey]` and the fr
 | `UI:CreateStatusBarDropdown(parent, opts)` | Texture selector dropdown |
 | `UI:CreateTextureDropdown(parent, opts)` | Texture selector dropdown |
 | `UI:OpenFontMenu(anchor, opts)` | Pop-up font menu |
-| `UI:CreateColorPicker(parent, opts)` | Inline color swatch + picker |
+| `UI:CreateColorPicker(parent, opts)` | Inline color swatch + picker; returns a control with `:Refresh()` to re-project storage |
 | `UI:CreateSlider(parent, opts)` | Numeric slider (`suffix` appends to the displayed value, e.g. `"%"`) |
 | `UI:CreateToggle(parent, opts)` | Checkbox toggle |
 | `UI:CreateLabel(parent, opts)` | Text label (pass `width` to enable word wrap for long text; omit for single-line) |
@@ -731,6 +731,17 @@ panel:Open()
 panel:SelectTab(1)
 panel:SelectTabByName("Appearance")
 ```
+
+| Method | Description |
+|---|---|
+| `panel:SelectTab(index)` | Show a tab and build/refresh its visible content under `panel.theme` |
+| `panel:Refresh()` | Rebuild dirty tabs and refresh visible bound controls under `panel.theme` |
+| `panel:SetTheme(config)` | Apply a theme at runtime: repaints the accent line (accent color only with `theme.accentHeader = true`, else primary), version label and tab styling (primary color) from the panel's own colors without mutating the shared global theme |
+| `panel:InvalidateAllTabs()` | Mark every tab dirty for rebuild on next selection |
+
+Both `Refresh` and `SetTheme` scope the panel's colors to its own content; the
+shared global theme is left unchanged. `SetTheme` accepts the same named or
+array color forms as `Design:SetTheme`.
 
 ---
 
