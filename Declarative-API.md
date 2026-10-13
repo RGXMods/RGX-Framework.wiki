@@ -18,7 +18,7 @@ buttons bind to their addon, and fonts use the existing bound selector. These
 corrections are local source changes until integrated and released.
 
 The current untagged structural follow-on moves lazy tab/control construction
-to `modules/ui/options.lua` while core retains grammar validation and lifecycle.
+to `library/ui/options.lua` while core retains grammar validation and lifecycle.
 It changes implementation ownership, not the consumer declaration vocabulary.
 
 ---
@@ -232,4 +232,4 @@ handler ids) and routed through framework-managed, failure-isolated paths:
 - Inference: `slash` defaults to the lowercase addon name
 
 Everything above is additive; nothing on this page changes meaning.
-> **Beta candidate:** v2.7.15-beta.4; stable remains v2.7.14. Slider customization is included since v2.7.13.
+> **Source candidate:** read the Version field in `RGX-Framework.toc`; published stable remains v2.7.14. Slider customization is included since v2.7.13.

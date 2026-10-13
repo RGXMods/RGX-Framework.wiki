@@ -603,6 +603,28 @@ settings preset selector stores its choice in `RGXFrameworkDB.themePreset`.
 Access via `Design.Colors.surface`, etc. `Design:GetColor` resolves theme
 tokens first and falls back to this table.
 
+### Interface Styles (`Design.SetStyle`)
+
+Interface styles select a full visual style — corner treatment plus the
+structural palette — independently of the primary/accent color presets. See
+`docs/THEMING.md#interface-styles` for the style table and resolution order.
+
+| Method | Description |
+|---|---|
+| `Design:SetStyle(name)` | Apply a named style from `Design.STYLES` (`framework`, `retail`, `classic`, `forever`). Returns `false` for unknown names without touching current state; `primary`/`accent` tokens are never modified. Styles take effect on UI built after the call; open windows re-skin on reload. |
+| `Design:GetStyle()` | Current style name, or `nil` after a direct `SetCornerStyle`/`SetTheme` edit. |
+
+```lua
+Design:SetStyle("classic")  -- square corners, warm palette; primary/accent untouched
+Design:GetStyle()            -- "classic"
+```
+
+The active style persists in `RGXFrameworkDB.style`, restored on login before
+modules build. Any style combines with any color preset: styles own corners +
+structural tokens (`surface`/`border`/`text`), themes own brand colors
+(`primary`/`accent`). Retail/classic/forever palettes are starting points for
+in-game tuning; `framework` is the shipped default.
+
 ---
 
 ## Display (`RGXDisplay`)
@@ -911,6 +933,8 @@ SM:Register(mediaType, name, path, opts)        -- register one entry
 SM:RegisterPack(mediaType, packName, entries)   -- register a batch under a pack
 SM:RegisterSoundPack(packName, entries)         -- convenience for "sound"
 SM:RegisterStatusBarPack(packName, entries)     -- convenience for "statusbar"
+SM:RegisterFont(name, path, opts)                -- convenience for "font"
+SM:RegisterFontPack(packName, entries)          -- convenience for "font" batches
 SM:Fetch(mediaType, id) / SM:Find(mediaType, name) / SM:GetPath(mediaType, id)
 SM:List(mediaType, filter) / SM:ListPacks(mediaType)
 SM:Scan(includeGeneric)                         -- re-run scanners (DBM registrars, known-addon compat, generic addon-global scan)
@@ -953,4 +977,4 @@ Milestone/progression modules. Each method registers a pcall-wrapped callback. U
 | Prey (`RGXPrey`) | `OnHuntStarted(fn)`, `OnAmbush(fn)`, `OnCapped(fn)`, `OnComplete(fn)` |
 
 As of **v2.1.0** every module above is loaded by the XML loader. There are no dormant modules.
-> **Beta candidate:** v2.7.15-beta.4; stable remains v2.7.14.
+> **Source candidate:** read the Version field in `RGX-Framework.toc`; published stable remains v2.7.14.

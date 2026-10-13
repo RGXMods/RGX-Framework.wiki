@@ -35,12 +35,29 @@ All flavor TOCs ship together and declare the same framework version:
 
 | Client | TOC | Interface |
 |---|---|---:|
-| Retail | `RGX-Framework.toc` | `120100` |
+| Retail | `RGX-Framework.toc` | `120105` |
+| WoW Forever (beta) | `RGX-Framework.toc` | `16001` |
 | Classic Era | `RGX-Framework_Vanilla.toc` | `11509` |
 | TBC Classic | `RGX-Framework_TBC.toc` | `20506` |
 | Wrath/Titan | `RGX-Framework_Wrath.toc` | `38002` |
 | Cataclysm | `RGX-Framework_Cata.toc` | `40402` |
 | Mists Classic | `RGX-Framework_Mists.toc` | `50504` |
+
+The candidate base TOC declares `120105, 16001, 11509` together (single-TOC style),
+so Forever loads without a `_Mainline.toc` that would double-load there.
+
+### Forever client identity
+
+Forever reports `WOW_PROJECT_CAMELOT` (`WOW_PROJECT_ID` 18) at Interface
+`16001` and is classed as mainline: `RGX.wowVersion` is `"forever"` while
+capability detection stays mainline-shaped. Identity consequences the
+framework owns centrally:
+
+- `UnitName("player")` returns `firstName, surname` — the full name is
+  unique across rulesets, so database character keys use it instead of
+  `"Name - Realm"`. Existing Forever char-scoped data re-keys on update.
+- `GetRealmName()` is advisory (e.g. `"Classic Beta PvP"`) and must not
+  key durable data — never use it for identity on Forever.
 
 ## Player Allowlist
 
@@ -56,6 +73,7 @@ RGX-Framework_Mists.toc
 RGX-Framework.xml
 LICENSE.txt
 core/**/*.lua
+library/**/*.lua
 modules/**/*.lua
 media/logo.tga
 media/fonts/*.ttf
@@ -119,6 +137,23 @@ compression settings. The manifest records every runtime source digest, source
 revision, and `sourceDirty` state. `artifacts/` and `.release/` are generated and
 ignored by Git.
 
+## GitHub Mirror Routing
+
+GitHub is a distribution mirror, never a development source (issue #63). The
+shared mirror job copies exactly one allowlisted ref per pipeline:
+
+- the protected default branch (`main`)
+- protected release tags matching `v*`
+
+Refs are pushed individually, without wildcard refspecs, without `--prune`,
+and without forcing, so development branches, draft refs, and refs that exist
+only downstream are never swept or overwritten. A moved tag or a branch that
+diverged from GitLab fails the mirror job visibly for operator review instead
+of rewriting GitHub history. Removing refs that earlier wildcard mirrors
+already pushed downstream is a separate, explicitly reviewed cleanup.
+Consuming addon repositories inherit the same routing through the shared
+include.
+
 ## Contract Bundle
 
 The versioned contract bundle pins the contract surface
@@ -163,4 +198,4 @@ the Markdown pages listed in `tools/wiki/manifest.json`.
 Service-page Markdown is explicitly listed as `sourceOnly` in that manifest
 so it remains maintained source without generating a duplicate Wiki page.
 > **Beta channel:** v2.7.14-beta.1 is opt-in; stable remains v2.7.14.
-> Beta candidate: v2.7.15-beta.4 artifacts contain 109 runtime files, same as stable v2.7.14.
+> **Source candidate:** read the Version field in `RGX-Framework.toc`. Its checked runtime manifest contains 111 files; published stable v2.7.14 contained 109. Source artifacts are not publication evidence.

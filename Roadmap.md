@@ -208,7 +208,7 @@ Phases unlock as the framework subsystems above are built. The framework work an
 | 3 | Display types + conditions | RGXDisplays (new), RGXConditions (new) | Not built |
 | 4 | Options editor + actions | RGXUI, RGXDropdowns | Done (framework side) |
 | 5 | Import/export + profiles | Serialization, Profiles, Bucket events | Profiles + Serialization done; Bucket events not built |
-| 6 | Groups, animations, pooling | Frame pooling, Animation helpers, Locale | Locale shipped (`modules/locale/`); frame pooling and animation helpers not built |
+| 6 | Groups, animations, pooling | Frame pooling, Animation helpers, Locale | Locale shipped (`library/locale/`); frame pooling and animation helpers not built |
 
 ### rgx-mod specific framework work (ordered by phase)
 
@@ -218,7 +218,7 @@ Phases unlock as the framework subsystems above are built. The framework work an
 - **RGXConditions** (Phase 3) — boolean condition evaluator combining multiple trigger states
 - **Frame pooling** (Phase 6) — `CreatePool(frameType, parent, resetFunc)` for display regions
 - **Animation helpers** (Phase 6) — lerp/tween utilities for entry/exit/loop transitions
-- **RGXLocale** (Phase 6) — `NewLocale(addonName, locale, isDefault)` for community translations, shipped in `modules/locale/locale.lua` with the framework's own translations in `modules/locale/overrides.lua`
+- **RGXLocale** (Phase 6) — `NewLocale(addonName, locale, isDefault)` for community translations, shipped in `library/locale/locale.lua` with the framework's own translations in `library/locale/overrides.lua`
 
 ---
 
@@ -315,4 +315,4 @@ Small utility addon. Needs: TOC RequiredDeps, basic event/timer/slash wiring.
 - Not a general-purpose Lua library — everything is WoW-specific
 - Consuming addons should never need to understand RGX internals to benefit from it
 - BLU_Classic currently uses Ace3 intentionally; any migration requires actual implementation and flavor acceptance
-> **Beta candidate:** v2.7.15-beta.4 contains the current source work and needs client feedback; stable remains v2.7.14.
+> **Source candidate:** read the Version field in `RGX-Framework.toc` for current source work requiring client feedback; published stable remains v2.7.14.
