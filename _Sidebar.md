@@ -17,6 +17,7 @@
 - [[Textures]]
 - [[Sound]]
 - [[Minimap]]
+- [[Timers]]
 - [[WorldMap]]
 - [[Auras]]
 - [[Tooltip]]
