@@ -1,8 +1,9 @@
 # Distribution
 
-The `v2.8.0` release adds `RGXTimers`, a frame-based countdown/progress bar
-module that replaces LibCandyBar-3.0 for consumer addons.
 
+The `v2.25.3` release adds optional per-card descriptions to declarative
+option pages. Runtime behavior and the supported interfaces are unchanged from
+`v2.25.3`.
 
 RGX-Framework publishes one product: the WoW addon framework. Node tooling,
 schemas, documentation, references, and future Studio code never belong in the
@@ -10,21 +11,21 @@ World of Warcraft addon archive.
 
 ## Current Release
 
-[`v2.8.0`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.8.0)
+[`v2.25.3`](https://github.com/RGXMods/RGX-Framework/releases/tag/v2.25.3)
 publishes exactly two GitHub assets:
 
 | Asset | Purpose |
 |---|---|
-| `RGX-Framework-v2.8.0.zip` | The only product archive; install this addon |
+| `RGX-Framework-v2.25.3.zip` | The only product archive; install this addon |
 | `release.json` | In-house packager metadata for automation |
 
-The `v2.8.0` ZIP is expected to contain one `RGX-Framework/` root and exactly 113
+The `v2.25.3` ZIP is expected to contain one `RGX-Framework/` root and exactly 112
 runtime files. Verify the asset and digest after publishing with
 GitHub CLI:
 
 ```bash
-gh release view v2.8.0 --repo RGXMods/RGX-Framework --json assets \
-  --jq '.assets[] | select(.name == "RGX-Framework-v2.8.0.zip") | .digest'
+gh release view v2.25.3 --repo RGXMods/RGX-Framework --json assets \
+  --jq '.assets[] | select(.name == "RGX-Framework-v2.25.3.zip") | .digest'
 ```
 
 CurseForge is the currently configured addon service. Wago is configured with
@@ -32,13 +33,19 @@ the suite connection `X-Wago-ID: E6gz1DN10`, carried in every flavor TOC so
 Wago can identify each per-flavor package; the existing connection and ID
 must be preserved exactly.
 
+WoWInterface listing `27287` (`RGX | RGX-Framework`) is set by `## X-WoWI-ID` in
+`RGX-Framework.toc`. The release job uploads the stable archive there when the
+`WOWI_API_TOKEN` repository secret is set. Beta and alpha tags do not update it.
+Without the secret, `tools/release/publish-wowinterface.mjs` skips with exit 0, so a
+green run does not prove a WoWInterface upload.
+
 ## Flavor Metadata
 
 All flavor TOCs ship together and declare the same framework version:
 
 | Client | TOC | Interface |
 |---|---|---:|
-| Retail | `RGX-Framework.toc` | `120105` |
+| Retail | `RGX-Framework.toc` | `120107` |
 | WoW Forever (beta) | `RGX-Framework.toc` | `16001` |
 | Classic Era | `RGX-Framework_Vanilla.toc` | `11509` |
 | TBC Classic | `RGX-Framework_TBC.toc` | `20506` |
@@ -46,7 +53,7 @@ All flavor TOCs ship together and declare the same framework version:
 | Cataclysm | `RGX-Framework_Cata.toc` | `40402` |
 | Mists Classic | `RGX-Framework_Mists.toc` | `50504` |
 
-The base TOC declares `120105, 16001, 11509` together (single-TOC style),
+The base TOC declares `120107, 16001, 11509` together (single-TOC style),
 so Forever loads without a `_Mainline.toc` that would double-load there.
 
 ### Forever client identity
@@ -76,12 +83,14 @@ RGX-Framework_Mists.toc
 RGX-Framework.xml
 LICENSE.txt
 core/**/*.lua
-game/**/*.lua
+modules/**/*.lua
 libraries/**/*.lua
 media/*.tga
-media/fonts/*.ttf
-media/fonts/*.otf
-media/fonts/README.md
+libraries/colors/*.tga
+libraries/design/*.tga
+libraries/fonts/media/*.ttf
+libraries/fonts/media/*.otf
+libraries/fonts/media/README.md
 ```
 
 It rejects JavaScript, TypeScript, JSON, Rust, Tauri, `node_modules`, `tools/`,
@@ -190,6 +199,22 @@ The `contract:bundle` CI job (`.gitlab/ci/addon.yml`) builds the bundle,
 verifies every manifest hash, and confirms a second build is
 byte-identical on the default branch, tags, and merge requests.
 
+## Public GitHub Mirror
+
+GitLab remains the complete source. Published GitHub tags are generated from a
+sanitized allowlist so internal reference caches, agent instructions, internal
+CI, historical changelogs, and internal-only docs are not mirrored.
+
+```bash
+node tools/release/build-public-mirror.mjs --ref HEAD --tag vX.Y.Z --out /tmp/rgx-public
+git -C /tmp/rgx-public push https://github.com/RGXMods/RGX-Framework.git refs/tags/vX.Y.Z
+```
+
+The public tag name matches GitLab; the SHA intentionally differs because the
+public tag points to the sanitized release tree. The script also excludes
+historical changelogs except the current release and validates required public
+paths. GitLab tag pipelines still validate the full source.
+
 ## Addon-Service Description
 
 `docs/curse_description.html` is the CurseForge description source;
@@ -200,3 +225,7 @@ and verified against this file; the GitHub Wiki is generated automatically from
 the Markdown pages listed in `tools/wiki/manifest.json`.
 Service-page Markdown is explicitly listed as `sourceOnly` in that manifest
 so it remains maintained source without generating a duplicate Wiki page.
+
+WoWInterface uses the same description source as CurseForge,
+`docs/curse_description.html`, converted to BBCode. The uploader does not change the
+WoWInterface description; apply it through the listing or the description update API.

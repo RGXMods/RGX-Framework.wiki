@@ -34,10 +34,10 @@
 
 ### Project
 - [[Distribution]]
+- [[Addon-Release]]
 - [[Roadmap]]
 - [[Studio-Roadmap]]
 - [[Migration]]
-- [[Ace3-Analysis]]
 - [[Authoring-Simplicity-Proposal]]
 - [[Font-Sources]]
 - [[Troubleshooting]]

@@ -1,7 +1,5 @@
 # Declarative API
 
-Current release: `v2.8.0`. No declarative keys changed.
-
 
 The authoring surface and human-readable **Simplicity Contract** for RGX addons.
 Evolution is additive-only: what you write today keeps working forever. The
@@ -10,18 +8,12 @@ machine-checkable shape lives in
 annotated `x-rgx-ships: "today"` (implemented) or `"tier4"` (frozen target).
 
 This page describes supported forms against `core/core.lua`
-(`RGX.Addon`, `_G.RGXAddon`). **Local-worktree exception:** the `options.columns` slice described
-below is implemented in this branch, but is not part of the published
-`2.7.15-beta.2` release and does not implement the full declarative card/page model.
-
-This branch also hardens the beta's one-line implementation: malformed strings
-are rejected before registration, signed slider ranges are preserved, method
-buttons bind to their addon, and fonts use the existing bound selector. These
-corrections are local source changes until integrated and released.
-
-The current untagged structural follow-on moves lazy tab/control construction
-to `library/ui/options.lua` while core retains grammar validation and lifecycle.
-It changes implementation ownership, not the consumer declaration vocabulary.
+(`RGX.Addon`, `_G.RGXAddon`). Core validates the grammar and owns the lifecycle;
+`libraries/ui/options.lua` builds tabs and controls lazily. Malformed one-line
+strings are rejected before registration, signed slider ranges are preserved,
+method buttons bind to their addon, and fonts use the bound selector.
+`options.columns` lays out column flows; `page` nodes author multi-page tabs
+and card grids.
 
 ---
 
@@ -56,12 +48,14 @@ framework bug — report it.
 |---|---|---|
 | `slash` | string \| string[] — registers `/cmd`; assumed handler opens the options panel | same table + `handler = function(addon, msg)` |
 | `minimap` | `true` (default icon) \| string (icon path) — assumed left-click opens the panel; dragged angle persists to `addon.db` | full opts table passed through to the minimap module (`tooltip`, `defaultAngle`, `onRightClick`, `onCtrlRight`, ...) |
-| `db` | table of profile defaults; creates `addon.db` on ADDON_LOADED. SavedVariables name assumes `<Name>DB` with non-identifier characters stripped (`"RGX-Hello"` → `RGXHelloDB`) — declare it in your TOC | `dbName` overrides the name; `global` (cross-character), `onSwitch` (profile-switch callback) |
-| `options` | `TabName = { controls... }`; requires `db`; builds a tabbed panel with db-bound controls (automatic save **and** restore) | per-control advanced keys below; local `columns = 1\|2\|3` distributes controls into column flows, not declarative cards; multi-page tabs stay Tier 4 |
+| `db` | table of profile defaults; creates `addon.db` on ADDON_LOADED. SavedVariables name assumes `<Name>DB` with non-identifier characters stripped (`"RGX-Hello"` → `RGXHelloDB`) — declare it in your TOC | `dbName` overrides the name; `global` (cross-character), `onSwitch` (profile-switch callback); `legacyFlat = true` adopts an existing flat SavedVariables table into the Default profile once, so an addon moving onto `db` keeps its players' settings (a table that already holds both flat keys and profiles has its flat keys applied to the active profile, once; the old keys stay recoverable) |
+| `compat` | `name = "Global.API.Path"` or `name = { "Preferred.Path", "FallbackPath" }` — the first callable path on the current client becomes `addon.compat.name(...)` | same names with `{ prefer = "...", fallback = "...", normalize = function(...) }`; `normalize` receives the raw return values |
+| `options` | `TabName = { controls... }`; requires `db`; builds a tabbed panel with db-bound controls (automatic save **and** restore) | per-control advanced keys below; local `columns = 1\|2\|3` distributes plain control lists into column flows; `page` nodes author multi-page tabs and 1–2 column card grids |
 | `title` | — | Panel title; assumes the addon name |
-| `welcome` | startup string printed with the framework icon and `[RGX]` prefix on load; obeys the global `/rgx login on|off` preference | — |
+| `welcome` | startup string printed with the framework icon and `[RGX]` prefix on load; obeys the global `/rgxf login on|off` preference | — |
 | `onInit` | function(addon), runs on ADDON_LOADED after `db`/`options` exist — the imperative escape hatch | — |
 | `every` | `name = { seconds, function(addon, timer) }`; starts after ADDON_LOADED and first fires after the interval | multiple deterministically named repeating timers; handlers may self-cancel with `addon:CancelTimer(timer)` |
+| `on` | `trigger = function(addon, ...)` with a trigger word from the table below; bound after ADDON_LOADED | any UPPER_CASE key subscribes to that raw WoW event |
 | `brand` | — | Hex color (no `#`) for the chat prefix; also themes the options panel (tab/header accents). Assumes `58be81` |
 | `table` | — | Use an existing table as the addon object |
 
@@ -100,6 +94,94 @@ reported with its stable label and does not stop unrelated timers; a failing
 repeating timer remains active. Timers do not imply combat safety, so protected
 UI work must still use RGX's safe helpers.
 
+## Triggers
+
+```lua
+RGXAddon "MyAddon" {
+    on = {
+        login = function(self) self:Print("ready") end,
+        ["quest.turnin"] = function(self, ...) end,
+        PLAYER_REGEN_DISABLED = function(self) end, -- raw event escape hatch
+    },
+}
+```
+
+A handler can also be a table, the advanced form, for the two things authors otherwise wrote by hand:
+
+```lua
+RGXAddon "MyAddon" {
+    on = {
+        UNIT_AURA = { handler = function(self, unit) end, unit = "player", throttle = 0.2 },
+        UNIT_HEALTH = { handler = function(self, unit) end, unit = { "player", "target" } },
+        ["combat.crit"] = { handler = function(self, ...) end, throttle = 1 },
+    },
+}
+```
+
+| Option | Meaning |
+|---|---|
+| `handler` | Required. The same function the bare form takes. |
+| `unit` | A unit token or a list of them. Only for UPPER_CASE raw events; the framework registers a unit event, so the handler runs only for those units. |
+| `throttle` | Seconds. The handler runs at most once per window; calls inside it are dropped. Not for `login`. |
+
+Unknown options, a missing handler, `unit` on a trigger word, and a throttle that is not above 0 are load errors.
+
+Trigger words are plain words. Each one maps to exactly one framework module
+callback, so a handler gets the same arguments that module passes to its
+`On*` subscribers, after the addon object:
+
+| Words | Module |
+|---|---|
+| `login` | Runs once after login; immediately (next frame) when the addon loads after login |
+| `levelup` | levelup |
+| `achievement`, `achievement.criteria` | achievement |
+| `quest.accepted`, `quest.complete`, `quest.turnin`, `quest.progress` | quest |
+| `combat.start`, `combat.stop`, `combat.kill`, `combat.died`, `combat.crit`, `combat.lowhealth` | combat |
+| `aura.applied`, `aura.removed`, `aura.updated` | auras |
+| `loot.rare`, `loot.currency` | loot |
+| `collect.mount`, `collect.toy`, `collect.transmog`, `collect.heirloom` | collectibles |
+| `rep.gain`, `rep.rankup`, `rep.renown` | reputation |
+| `honor` | honor |
+| `pet.levelup`, `pet.capture`, `pet.battlestart`, `pet.battleend` | petbattles |
+| `delve.companion`, `delve.lifelost`, `delve.lifegained` | delves |
+| `housing.favor`, `housing.levelup`, `housing.rewards`, `housing.decor` | housing |
+| `prey.start`, `prey.ambush`, `prey.capped`, `prey.complete` | prey |
+| `tradingpost.purchase`, `tradingpost.currency` | tradingpost |
+| `media.updated` | Shared media registry changed |
+
+The whole declaration is validated before the addon registers anything: an
+unknown word or a non-function handler is a load error, never a silent no-op.
+A word whose module the current client does not load is skipped with a debug
+note, so one declaration stays valid on every client. One failing handler is
+reported to the game's error handler as `[MyAddon] on.<trigger>: <error>`
+and does not stop the others.
+
+## Declarative compatibility shims
+
+```lua
+RGXAddon "MyAddon" {
+    compat = {
+        GetAvailableQuests = {
+            prefer = "C_GossipInfo.GetAvailableQuests",
+            fallback = "GetGossipAvailableQuests",
+            normalize = function(...)
+                local title, questID, isTrivial = ...
+                return { title = title, questID = questID, trivial = isTrivial }
+            end,
+        },
+        GetCoinText = { "C_CurrencyInfo.GetCoinText", "GetCoinText" },
+    },
+}
+```
+
+Each entry names one or more global API paths. The first callable path on the
+current client wins and becomes `addon.compat.<name>(...)`. `normalize`, when
+present, receives the raw return values and can repack them into the shape the
+addon wants. The complete declaration is resolved before the addon registers:
+if no listed path is callable, the declaration fails instead of shipping a
+dead call site. This is the declarative form of the load-time compatibility
+tables large multi-version addons otherwise hand-write.
+
 ## Controls (table forms, shipped)
 
 ```lua
@@ -112,6 +194,17 @@ UI work must still use RGX's safe helpers.
 { color = "dbKey", label = "Label", default = { r = 1, g = 1, b = 1 } }
 { dropdown = "dbKey", label = "Label", items = { "a", "b" }, width = 260 }
 { button = "Button Text", action = function() ... end, width = 120, height = 22 }
+```
+
+Every value control (`toggle`, `slider`, `panel_alpha`, `textbox`, `color`, `dropdown`) also takes
+`onChange = function(addon, value) ... end`. It runs after the new value is stored in `addon.db`, so a
+handler reads the final state, and a failing handler is reported to the game's error handler instead of
+breaking the widget. Use it for effects that must happen the moment a setting flips (hiding a frame,
+showing a button) without watching the database.
+
+```lua
+{ toggle = "enabled", label = "Remove debuffs",
+  onChange = function(self, on) if on then self:HideAll() else self:RestoreAll() end end },
 ```
 
 Toggle controls render the canonical `UI:CreateSwitch` on/off element (the
@@ -215,21 +308,68 @@ remain unchanged.
 
 ### Layout model
 
-One composable vocabulary, top to bottom (proven in production consumers): **panel → main page
-+ tabs → tabs can be multi-paged → 1–2 column card grid → rows/cards holding
-the widgets**. The local columns slice is panel → tabs → controls in 1–3
-column flows (`options.columns`, default 1). It creates no declarative cards
-or multi-page tabs; those remain additive target work.
+One composable vocabulary, top to bottom: **panel → tabs → pages → 1–2 column
+card grid → cards → controls**.
 
-The imperative UI already provides `CreateFlowLayout`, `CreateColumns`,
-`CreatePager`, and `CreateCard` (including one/two internal columns and
-width-triggered auto-height reflow). These are the shared layout foundation;
-their existence alone does not implement the full declarative page/card model.
+Plain tabs keep the original control-list form. A tab that uses pages contains
+only page nodes:
+
+```lua
+options = {
+    General = {
+        {
+            page = "Basics",
+            grid = 2,
+            cards = {
+                {
+                    card = "Display",
+                    columns = 2,
+                    controls = {
+                        { toggle = "enabled", label = "Enable Addon" },
+                        { slider = "scale", label = "Scale", min = 50, max = 150 },
+                    },
+                },
+                {
+                    card = "Audio",
+                    description = "Playback and volume for addon sounds.",
+                    controls = { { slider = "volume", min = 0, max = 100 } },
+                },
+            },
+        },
+        {
+            page = "Advanced",
+            cards = {
+                { card = "Profiles", controls = { { textbox = "profileNote" } } },
+            },
+        },
+    },
+}
+```
+
+- `page` is the page title. A tab may not mix page nodes with plain controls.
+- `grid` is the page card-grid column count (`1` or `2`, default `1`); cards fill
+  the grid in declaration order, balanced like `options.columns`.
+- `card` is the card title. `columns` is the card's internal control column count
+  (`1` or `2`, default `1`); controls fill the card in declaration order.
+- `description` (optional) is a one-line explanation rendered at the top of the
+  card before its controls, as a small muted wrapped label.
+- Cards and controls use the same db-bound factories as plain tabs, so reopening
+  a panel or changing profiles restores values and displayed control state.
+- `options.columns` still means the plain control-list column flow. It cannot be
+  combined with page nodes.
+- Layout declarations are validated before the addon registers; an invalid page,
+  card, grid, column count, nested layout, or control string fails without
+  creating the addon, its load handler, or its panel.
+
+The implementation renders these nodes over the existing imperative primitives:
+`CreateScrollPage`, `CreateColumns`, `CreatePager`, `CreateCard`, and
+`CreateFlowLayout`. No second layout engine exists.
 
 ## The addon object
 
 Returned by `RGXAddon`. Everything is scoped to the addon (auto-generated
-handler ids) and routed through framework-managed, failure-isolated paths:
+handler ids, one per callback: two handlers for one event both run, and the same callback registered again
+replaces itself) and routed through framework-managed, failure-isolated paths:
 
 | Method | Notes |
 |---|---|
@@ -241,9 +381,52 @@ handler ids) and routed through framework-managed, failure-isolated paths:
 | `addon.db` | The database proxy (after ADDON_LOADED) — see API.md → Database & Profiles |
 | `addon.panel` | The options panel (when `options` was given); `addon.panel:Open()` |
 
+## Contract compatibility handshake
+
+A declarative addon is authored against a **contract format**, not a
+framework version. Formats are additive — format `N` includes every lower
+format — and the number lives in `RGX.CONTRACT_FORMAT_VERSION`
+(currently `1`), independent of either project's release numbers.
+
+The framework answers two questions without ever erroring:
+
+| API | Behavior |
+|---|---|
+| `RGX:SupportsContract(format)` | `true` when this framework can consume that contract format; `false` for nil, non-integer, sub-1, or future formats |
+| `RGX:CompareVersions(a, b)` | `-1`/`0`/`1` for dotted versions (`"2.10.0"` > `"2.9.0"`, `"v2.9"` == `"2.9.0"`, prerelease sorts first); `nil` when either side cannot be parsed |
+
+Generated addons start with a **handshake guard** before their first
+contract call:
+
+```lua
+local RGX = _G.RGXFramework
+if type(RGX) ~= "table" or type(RGX.RequireContract) ~= "function" then
+    error("MyAddon requires RGX-Framework 2.9.0 or newer with the RGX contract compatibility handshake. Update RGX-Framework.", 0)
+end
+RGX:RequireContract("MyAddon", 1, "2.9.0")
+```
+
+`RGX:RequireContract(name, format, minFrameworkVersion)` returns `true` or
+errors with one clear message — an old framework fails loudly at load
+instead of silently ignoring behavior. Hand-written consumers may call the
+same guard; `RGXAddon` itself needs no wrapper beyond it.
+
+### Generated TOC provenance
+
+The generators also record what they produced in custom TOC fields:
+
+| TOC field | Meaning |
+|---|---|
+| `## X-RGX-Contract-Format: 1` | Contract format the file was generated against |
+| `## X-RGX-Framework-MinVersion: 2.9.0` | Minimum framework for the features actually used (the engine computes this floor; an explicit `frameworkMinVersion` spec field raises it) |
+
+These fields are **provenance** for humans and tooling. The real
+dependency remains `## RequiredDeps: RGX-Framework` (load order), and the
+real compatibility enforcement remains the runtime handshake above — WoW
+itself ignores custom `X-` fields.
+
 ## Coming in Tier 4 (frozen contract)
 
-- `on = { levelup = fn, ["quest.turnin"] = fn, ... }` — human trigger words, never WoW event names
 - Inference: `slash` defaults to the lowercase addon name
 
 Everything above is additive; nothing on this page changes meaning.

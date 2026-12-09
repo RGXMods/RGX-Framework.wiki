@@ -1,7 +1,7 @@
 # RGX Studio Roadmap
 
-Current release: `v2.8.0`. This does not unblock Studio.
 
+Current release: `v2.8.0`. This does not unblock Studio.
 
 ## Milestone Status
 
@@ -123,8 +123,8 @@ Hard prohibitions:
 
 - RGX runtime never imports Node, Rust, Tauri, MCP, Studio, CI, or `tools/`.
 - Studio never becomes a dependency of RGX or a generated addon.
-- Generated addons never embed RGX, LibStub, Ace3, Studio project data, or
-  arbitrary third-party runtime libraries.
+- Generated addons never embed RGX, Studio project data, or third-party
+  runtime libraries.
 - Studio does not execute arbitrary imported Lua or inject into the WoW client.
 - The player archive contains runtime Lua/XML/media only, plus required addon
   metadata and license files.
@@ -194,6 +194,9 @@ Each authorable API entry should declare:
 
 Studio may emit only catalog-approved calls. Raw `CreateFrame`, `C_Timer`,
 `SLASH_*`, global hook replacement, and unlisted libraries remain unavailable.
+The checked-in catalog already carries the enum-validated safety array
+(`read-only`, `local-state`, `client-visible`, `event-integration`,
+`protected`) on every module entry; CI rejects unknown categories.
 
 ## Preview Model
 

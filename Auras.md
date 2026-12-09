@@ -1,7 +1,5 @@
 # Auras - `RGXAuras`
 
-Current release: `v2.8.0`. Aura semantics are unchanged.
-
 
 `RGXAuras` is the framework's accessible-only aura boundary. It checks
 Blizzard's aura-specific and generic access predicates before querying,
@@ -110,22 +108,28 @@ required access/secrecy predicates. The supported Cataclysm 4.4.2 contract has
 no secret-value system and preserves unrestricted behavior. An unknown or
 partially supported secret-capable environment fails closed.
 
-## Verified Client Sources
+## Current Client Sources
+
+Synced from `Gethe/wow-ui-source` and rechecked against the aura API records on
+2026-10-19.
 
 | Flavor | Client | Upstream ref | Commit |
 |---|---|---|---|
-| Retail | `12.1.0.69283` | `live` | `710f59e457317676c0f699e6addaf2c405c2a1a4` |
-| Classic Era | `1.15.9.69109` | `classic_era` | `7285babcfa6931f7c4265ce8672fa6d99c7bcaf1` |
-| TBC | `2.5.6.69110` | `classic_anniversary` | `e9bbe81652a6a3fddc6fb547c379218341899792` |
-| Wrath/Titan | `3.80.2.69137` | `classic_titan` | `825d29d3662b372f0bead725ee6abd339e4a77b5` |
-| Mists | `5.5.4.69155` | `classic` | `ee771c39c640884d58d599f6c824f63d055b3ad7` |
+| Retail | `12.1.7.71319` | `live` | `440c243e015489ff216f2f57a92530ee10643c2d` |
+| Classic Era | `1.15.9.70003` | `classic_era` | `8165d4cd6e48d606369336cc3a7977902310e81e` |
+| TBC | `2.5.6.70006` | `classic_anniversary` | `2cfec7c00f0f24762d5ca35a4beb1e93c0cde328` |
+| Wrath/Titan | `3.80.2.70372` | `classic_titan` | `65729e5e6fee59b5ced83eb7f9120e1e412ea2a7` |
+| Mists | `5.5.4.70449` | `classic` | `72cd28b019e536e9d2e82f036394ec10856d28a1` |
 | Cataclysm baseline | `4.4.2.60895` | tag `4.4.2` | `a1ca983a43a7aa73b5764d3245925ba40869fce3` |
 
-Readiness repair source inspection additionally used Retail `12.1.0.69404`
+The earlier readiness-repair inspection used Retail `12.1.0.69404`
 (`live`, `81d15e42f16f3473131880500e7a8c8eb88fa5e6`) and Mists
-`5.5.4.69383` (`classic`, `31840c4374f114e6d42789f90d462f0f5dce41cc`);
-the other four mirror revisions remain those listed above. These are source
-inspection baselines, not in-game validation results.
+`5.5.4.69383` (`classic`, `31840c4374f114e6d42789f90d462f0f5dce41cc`).
+Those are historical inspection baselines, not current source pins.
+
+The client-state dump for Retail currently reports build `12.1.0.69587`; the
+`wow-ui-source` mirror above is the confirmation layer and is current at
+`12.1.7.71319`. Confirm dump-derived conclusions against that source.
 
 Within `Interface/AddOns/Blizzard_APIDocumentationGenerated/`:
 
@@ -144,7 +148,7 @@ ordering. The mirrors are references, never runtime or release dependencies.
 
 ## Required Retail Check
 
-Automation cannot emulate engine secret values or prove absence of taint. Validate on Retail `12.1.0.69283` and record the commit and ZIP SHA-256:
+Automation cannot emulate engine secret values or prove absence of taint. Validate on Retail `12.1.7.71319` and record the commit and ZIP SHA-256:
 
 1. Install matching RGX-Framework and RGX-Hello.
 2. Run `/console scriptErrors 1`, `/console taintLog 2`, then `/reload`.
@@ -171,7 +175,7 @@ Automation cannot emulate engine secret values or prove absence of taint. Valida
    change and take one final snapshot. The counters and chat log must remain
    unchanged, proving unsubscribe.
 9. Exit the client and inspect `_retail_/Logs/taint.log` for RGX-Framework or
-    RGX-Hello entries. Attach the result to [GitLab #14](https://gitlab.dicematrix.cloud/rgxmods/warcraft/RGX-Framework/-/issues/14).
+    RGX-Hello entries. Attach the result to GitLab #14.
 
 For readiness, also check an idle spell with an absent blocker, an active
 cooldown, and a present blocker. In a restricted state an unprovable blocker

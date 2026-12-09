@@ -1,7 +1,7 @@
 # Simpler authoring, one shared contract
 
 **Status: design proposal, not shipped or frozen syntax.**
-Canonical review: [Framework #67](https://gitlab.dicematrix.cloud/rgxmods/warcraft/RGX-Framework/-/work_items/67).
+Canonical review: Framework #67.
 
 ## Outcome
 

@@ -116,6 +116,7 @@ Create a horizontal slider control bound to a storage table — it saves **and r
 | `opts.width` | number | No | 200 | Track width |
 | `opts.progress` | boolean | No | `true` | Show the primary-colored fill behind the thumb; `false` for a bare track |
 | `opts.valueDisplay` | string | No | `"always"` | `"always"` keeps the value above the track, `"hover"` shows only the hover value, `"none"` hides both |
+| `opts.fullWidthTrack` | boolean | No | `false` | For labeled sliders, place Reset next to the value above the track so the track fills the width of its row |
 | `opts.onChange` | function | No | — | `onChange(value)` |
 
 > The thumb re-positions itself on `OnShow`, so a slider built on a panel that
@@ -211,7 +212,7 @@ local toggle = UI:CreateToggle(parent, {
 ### `UI:CreateTextInput(parent, opts)` → `Frame`
 
 Create a single-line text input bound to a storage table — it saves and
-restores its value. `Enter` and `Escape` both commit and blur; Reset writes
+restores its value. `Enter` commits and blurs; `Escape` cancels the edit and shows the saved text again; Reset writes
 the default back. When `opts.placeholder` is set and the stored value is
 empty, the placeholder renders in the muted color and is never persisted. An
 empty commit (or Reset) resolves to `opts.default`.
@@ -478,6 +479,45 @@ are available as `group.buttons[1]` and `group.buttons[2]`.
 inset (8px) and centers it vertically on the control rather than its label.
 Framework sliders and font dropdowns use this automatically.
 
+### `UI:CreatePillTabs(parent, opts)` → `bar`
+
+Pill-shaped sub-category buttons for option pages that split into more than one
+page or filter. One chip is selected at a time; the selected chip takes the mod's
+primary ring and tinted fill, the others use the quiet border and subtext.
+
+```lua
+local bar = UI:CreatePillTabs(host, {
+  items = { "Combat", "Alerts", "Music" },
+  selected = 1,
+  onSelect = function(index) pager:SetPage(index) end,
+})
+```
+
+| Parameter | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `opts.items` | table | Yes | `{}` | Labels (strings, or tables with `label`) |
+| `opts.selected` | number | No | `1` | Starting chip |
+| `opts.onSelect` | function | No | — | Called with the clicked index |
+| `opts.height` | number | No | `22` | Chip height; the corner radius is half of it |
+| `opts.gap` | number | No | `6` | Space between chips |
+| `opts.padX` | number | No | `12` | Horizontal padding inside a chip |
+| `opts.align` | string | No | `"left"` | `"center"` centers the complete chip row and reflows on resize |
+
+`bar:SetSelected(index)` clamps to the available chips, `bar:GetSelected()`
+returns the current chip, `bar.buttons` holds the chip frames and
+`bar.Refresh()` repaints. The bar registers with `Design:OnThemeChanged`, so a
+theme or brand change recolours it without a rebuild.
+
+`UI:CreatePager(parent, { pages = n, tabs = { ... } })` uses the same chips for
+paging: the Prev/Next row is hidden, chip clicks call `SetPage`, and the row is
+returned as `pager.pillTabs`. Pagers without `tabs` are unchanged.
+
+`opts.tabAlign = "center"` centers the row. Set `opts.tabHost` to a separate
+frame to place the row independently of the content, such as above descriptive
+text. An external host owns the navigation space, so the pager does not reserve
+another navigation row inside its content.
+
+
 ### `UI:CreateCloseButton(parent, opts)` → `button`
 
 The framework's standard window close ("X") button, attachable to any
@@ -557,7 +597,7 @@ consumer needs a `StaticPopupDialogs` table:
 UI:Confirm({
     title = "Reset All Settings", confirm = "Yes", cancel = "No",
     message = "Are you sure you want to reset all settings to defaults?",
-    onConfirm = function() SQP:ResetSettings() end,
+    onConfirm = function() MyAddon:ResetSettings() end,
 })
 ```
 
@@ -591,6 +631,8 @@ Create a full options panel with tab system, scroll container, and header.
 | `opts.author` | string | No | — | Author string shown in header |
 | `opts.website` | string | No | — | Website URL shown in header |
 | `opts.closeButton` | boolean | No | true | Standard window close button (hidden while embedded in Settings) |
+| `opts.style` | string | No | current style | Interface style to build the panel and its tab content in, e.g. `"materialround"`; the global choice is untouched. A panel built inside `Design:WithStyle` keeps that style for its lazily built tabs too |
+| `opts.hideTabRow` | boolean | No | false | With exactly one tab, hide the tab row so the page starts right under the header |
 
 **Returns:** Panel object with methods below.
 
@@ -600,6 +642,13 @@ Create a full options panel with tab system, scroll container, and header.
 
 Tabs are supplied at creation through `opts.tabs`; each `content(container)`
 builder runs once, the first time its tab is shown:
+
+For a custom compositor, `container:SetContentHeight(height)` declares its
+content extent in pixels through the existing layout owner. It returns `true`
+for finite non-negative numbers, or `false` without changing the extent for
+invalid input. The extent survives framework tab reflows and refreshes; managed
+rows can still require more height. Pass `0` to clear the custom minimum. Do not
+write private scroll-canvas metadata from consumers.
 
 ```lua
 local panel = UI:CreateOptionsPanel({
@@ -764,6 +813,33 @@ end
 
 ---
 
+## Standard Options Card
+
+`UI:CreateStandardCard(parent, opts)` returns one card holding the settings every
+RGX addon offers as tick boxes (switches are reserved for card headers), stored under the same keys so every mod behaves alike:
+
+| Key | Setting |
+|---|---|
+| `minimapIconEnabled` | Show the minimap button (applied through the button's `SetVisible`) |
+| `chatOutput` | Print messages to chat (read by `RGX:CreateChat`) |
+| `loginMessage` | Print a loaded message at login (read by `RGX:CreateChat`) |
+
+Absent keys mean on. Options: `storage` (required, the addon's saved-variables
+table), `minimap` (the minimap button or a function returning it; `false` omits
+the two minimap rows), `labels` (override any string for localisation), `title`,
+`description = false` (omit the muted line under the title), `loginMessage = false` (omit that tick box, for an addon where the loaded message is always shown) and `onChange(key, value)`.
+
+```lua
+local card = UI:CreateStandardCard(column, {
+    storage = MyAddonDB,
+    minimap = function() return MyAddon.minimapButton end,
+    defaultPrefix = "MyAddon",
+})
+```
+
+Because the card is a normal card it can sit in a column grid next to the
+addon's own cards. `npm --prefix tools/ci run lua-runtime-check` covers it.
+
 ## Layout Notes
 
 - Framework scroll pages are clipping viewports with mouse-wheel scrolling;
@@ -827,7 +903,7 @@ definition. This is a transfer encoding, not a second authoring DSL.
    `http://127.0.0.1:18790`. The allowlisted static server is loopback-only and
    read-only. The browser stores an explicitly saved definition in localStorage.
 2. Install a manifest-built feature runtime in the intended test client; run
-   `/rgx editor`. Save uses the framework's own DB leaf
+   `/rgxf editor`. Save uses the framework's own DB leaf
    `RGXFrameworkDB.definitionExample`; closing/reloading must restore the saved
    definition. Unsupported stored definitions are preserved and reported.
 3. Change and export a browser draft; paste/import it in-game. Change it there,

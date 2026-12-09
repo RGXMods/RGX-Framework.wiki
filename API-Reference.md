@@ -1,7 +1,5 @@
 # RGX-Framework API Reference
 
-Current release: `v2.8.0`. Existing public API semantics are preserved.
-
 
 Complete public API by module. See individual module docs for deeper detail:
 
@@ -58,6 +56,8 @@ Complete public API by module. See individual module docs for deeper detail:
 | `RGX:GetLevelUp()` | RGXLevelUp |
 | `RGX:GetCollectibles()` | RGXCollectibles |
 | `RGX:GetLoot()` | RGXLoot |
+| `RGX:GetInventory()` | Inventory (registry-only) |
+| `RGX:GetTriggers()` | RGXTriggers |
 | `RGX:GetQuest()` | RGXQuest |
 | `RGX:GetHonor()` | RGXHonor |
 | `RGX:GetDelves()` | RGXDelves |
@@ -74,6 +74,7 @@ Complete public API by module. See individual module docs for deeper detail:
 | `RGX:Warn(...)` | Framework icon + yellow `[RGX]` prefix |
 | `RGX:Error(...)` | Framework icon + red `[RGX]` prefix |
 | `RGX:Debug(...)` | Prints only when `debugMode` is true |
+| `RGX:CreateChat(opts)` | Per-addon chat output that honours the standard options (`chatOutput`, `chatPrefix`, `loginMessage`); see [Addon Chat](#addon-chat) |
 | `RGX:LoginMessage(message, opts?)` | Print a startup message when the global login-message preference is enabled |
 | `RGX:IsLoginMessagesEnabled()` | Return the persisted global login-message preference (default `true`) |
 | `RGX:SetLoginMessagesEnabled(enabled)` | Persist the global login-message preference in `RGXFrameworkDB` |
@@ -92,8 +93,30 @@ local prefix = RGX:CreateChatPrefix({
 
 The bare form uses the framework icon, ` - ` spacer, and green `[RGX]` tag.
 Pass `icon = ""` to suppress the icon. Players can manage startup messages with
-`/rgx login on|off|status`; normal `Print`, `Warn`, and `Error` output is never
+`/rgxf login on|off|status`; normal `Print`, `Warn`, and `Error` output is never
 gated.
+
+### Addon Chat
+
+Every RGX addon talks to chat the same way, driven by the standard options
+(`UI:CreateStandardCard`):
+
+```lua
+local chat = RGX:CreateChat({
+    storage = function() return MyAddonDB end,   -- or the table itself once it exists
+    name = "MyAddon",
+    label = "MyAddon",                          -- the text in the brackets
+    icon = "Interface\\AddOns\\MyAddon\\media\\icon.tga",
+})
+chat:Print("Saved.")            -- prints "<icon> - [MyAddon] Saved."; silent when chatOutput == false
+chat:Login("Loaded. /my to open.")  -- also silent when loginMessage == false
+```
+
+Every line uses the `RGX:CreateChatPrefix` format (icon, then the label in
+brackets), the same as the other RGX mods. A `chatPrefix` the player typed replaces
+the label; an empty prefix, or one equal to `name`, uses `label` (default `name`).
+`icon` defaults to the RGX logo and `tagColor` to the RGX green. Absent keys mean on.
+`Login` also respects the framework-wide `/rgxf login` switch.
 
 ### Object Composition
 
@@ -122,11 +145,20 @@ gated.
 | `RGXAddon(name, opts)` / `RGXAddon "Name" { }` | Global addon factory (wraps `RGX.Addon`; curried form supported). The front door per the Simplicity Contract |
 | `RGX.Addon(name, opts)` | The factory itself — `slash`, `minimap`, `db`, `options`, `welcome`, `onInit`; returns the addon object with scoped event/timer/print methods |
 
+### Contract Compatibility
+
+| Method | Description |
+|---|---|
+| `RGX:SupportsContract(format)` | Additive capability query — `true` when this framework consumes that contract format; never errors. See docs/DECLARATIVE-API.md → Contract compatibility handshake |
+| `RGX:RequireContract(name, format, minFrameworkVersion?)` | Generated-consumer guard — `true` when the format is supported and the optional framework floor is met; otherwise one clear load-time error |
+| `RGX:CompareVersions(a, b)` | Dotted-version compare (`-1`/`0`/`1`, `nil` when unparseable); `"v2.9"` == `"2.9.0"`, prerelease sorts first |
+
 ### Properties
 
 | Property | Type | Description |
 |---|---|---|
 | `RGX.version` | string | From TOC metadata (e.g. `"1.6.0"`) |
+| `RGX.CONTRACT_FORMAT_VERSION` | number | Contract format this framework consumes (currently `1`); independent of the release version |
 | `RGX.debugMode` | boolean | Enable `Debug()` output |
 | `RGX.db` | table | `RGXFrameworkDB` SavedVar reference |
 | `RGX.timers` | array | Active timer table |
@@ -141,7 +173,7 @@ gated.
 
 | Method | Description |
 |---|---|
-| `RGX:RegisterEvent(event, callback, id, owner)` | Register a C event handler; returns handler ID or false |
+| `RGX:RegisterEvent(event, callback, id, owner, options?)` | Register a C event handler; returns handler ID or false. Without an id, a method-name callback uses the method name (another owner's same-named method gets its own owner-qualified id). Optional `options` enables opt-in event bucketing |
 | `RGX:UnregisterEvent(event, id)` | Remove a specific handler |
 | `RGX:UnregisterAllEvents(id)` | Remove all handlers for an ID |
 | `RGX:FireEvent(event, ...)` | Manually dispatch into the event registry |
@@ -150,11 +182,31 @@ gated.
 
 | Method | Description |
 |---|---|
-| `RGX:RegisterUnitEvent(event, unit, callback, id, owner)` | Per-unit event filtering; `unit` is a token or a table of tokens (`"player"`, `{"player","target"}`) |
+| `RGX:RegisterUnitEvent(event, unit, callback, id, owner, options?)` | Per-unit event filtering; `unit` is a token or a table of tokens (`"player"`, `{"player","target"}`). Optional `options` enables opt-in event bucketing |
 | `RGX:UnregisterUnitEvent(event, id)` | Remove a specific unit-event handler |
 | `RGX:UnregisterAllUnitEvents(id)` | Remove all unit-event handlers for an ID |
 
 Callback signature: `function(event, unit, ...)` — the unit token is always the second argument, matching WoW's native unit event signature.
+
+### Opt-in event bucketing
+
+Pass a final optional `options` table (fifth argument to `RegisterEvent`, sixth to `RegisterUnitEvent`):
+
+```lua
+RGX:RegisterUnitEvent("UNIT_HEALTH", "player", function(event, unit)
+    -- Query current health; intermediate transitions do not need replay.
+end, "health", nil, {
+    bucket = 0.2,
+    key = function(event, unit) return unit end,
+})
+```
+
+- `bucket = seconds` stores only the **latest payload per handler ID and key** and flushes through the existing `RGX:After` scheduler. Ordinary registrations and event ordering are unchanged.
+- `key = function(event, ...) ... end` selects the bucket family (for example a unit token). Without it, all payloads for that event share one bucket. A failing key function is reported and falls back to the event name.
+- At most 128 key families are retained per handler. Overflow flushes early instead of dropping a family. Unregistering invalidates pending flushes, including after re-registering the same ID.
+- Bucketed callbacks use the same method-owner and failure-isolation paths as immediate callbacks. Nil arguments and arity are preserved.
+
+Use this only for **current-state signals** where earlier transitions need not be replayed, such as `UNIT_HEALTH` or `UNIT_POWER` with a unit key. Do **not** bucket `UNIT_AURA` `updateInfo` deltas, distinct bag/item changes, `GET_ITEM_INFO_RECEIVED`, loot, quests, crafts, or other transition streams whose individual updates matter. Those events must remain unbucketed or receive separately proven semantics. No declarative `on` behavior changes with this API; consumer migration is opt-in only.
 
 ### Messages
 
@@ -209,7 +261,7 @@ remain isolated from unrelated timers.
 | `RGX:Unhook(target, method)` | Not supported (hooksecurefunc limitation) |
 | `RGX:UnhookAll()` | Not supported |
 
-Callback signature: `function(original, self, ...) return original(self, ...) end`
+Callback signature: `function(self, ...) end`. It runs after the original with the same arguments; its return value is ignored. Any number of addons may hook the same method; the same callback twice returns `false` the second time.
 
 ---
 
@@ -217,7 +269,7 @@ Callback signature: `function(original, self, ...) return original(self, ...) en
 
 | Method | Description |
 |---|---|
-| `RGX:QueueForCombat(func, ...)` | Run now if not in combat, otherwise queue for PLAYER_REGEN_ENABLED |
+| `RGX:QueueForCombat(func, ...)` | Run now if not in combat, otherwise queue for PLAYER_REGEN_ENABLED; returns the function's results on immediate execution, or `false, "queued"` when deferred (queued operations are fire-and-forget at the flush) |
 | `RGX:ProcessCombatQueue()` | Flush all queued operations |
 | `RGX:ShouldQueueOperation()` | Returns `InCombatLockdown()` |
 
@@ -533,7 +585,6 @@ Open it with `RGX:GetColorPicker():Show(color, callback, opts)` or a `UI:CreateC
 | `Textures:GetGroups()` | Distinct group strings |
 | `Textures:ListByGroup(group)` | Names in a group |
 | `Textures:GetDropdownItems()` | Grouped item list for CreateNestedDropdown |
-| `Textures:ImportLibSharedMedia(force)` | Pull LSM bars into registry |
 
 ### Apply
 
@@ -576,6 +627,9 @@ See [docs/DROPDOWNS.md](Dropdowns) for complete documentation.
 | `RGX:SetTheme(config)` | Forwarded to `RGXDesign:SetTheme` when Design is loaded |
 | `RGX:SetHighlightColor(color, accent)` | Forwarded to `RGXDesign:SetHighlightColor` |
 
+These change the framework's shared colour for every addon. Addons do not call them (the addon CI fails a build that
+calls `SetHighlightColor`): an addon registers its brand and builds through `brand:Build`, see `Design:RegisterBrand`.
+
 ---
 
 ## Design (`RGXDesign`)
@@ -591,7 +645,8 @@ See [docs/DROPDOWNS.md](Dropdowns) for complete documentation.
 
 Access tokens via `Design:GetColor("primary")` / `Design:GetColor("accent")` or
 `Design:Unpack(key)`. `SetTheme`, `SetHighlightColor`, and the aliases
-`SetMainColor` / `SetColors` / `UseTheme` override the tokens; the framework
+`SetMainColor` / `SetColors` / `UseTheme` override the shared tokens (framework use; addons build through their
+brand instead, and the addon CI fails a build that calls `SetHighlightColor`); the framework
 settings preset selector stores its choice in `RGXFrameworkDB.themePreset`.
 
 #### `GetColor` resolution order
@@ -635,6 +690,8 @@ complete `{primary, accent}` pair.
 | `text` / `subtext` / `label` | Text tiers |
 | `success` / `warning` / `error` | Semantic colors |
 | `border` / `hover` / `track` | Borders and widget tracks |
+| `ring` | Outline of rounded panels and cards (defaults to the `border` colour; `RGX Material Round` resolves it live from the mod's `primary` colour) |
+| `headerFill` | Fill of a rounded section-header band |
 
 Access via `Design.Colors.surface`, etc. `Design:GetColor` resolves theme
 tokens (and live main-shade derivatives) first and falls back to this table;
@@ -649,16 +706,29 @@ structural palette — independently of the primary/accent color presets. See
 
 | Method | Description |
 |---|---|
-| `Design:SetStyle(name)` | Apply a named style from `Design.STYLES` (`framework`, `retail`, `classic`, `forever`). Returns `false` for unknown names without touching current state; `primary`/`accent` tokens are never modified. Styles take effect on UI built after the call; open windows re-skin on reload. |
-| `Design:GetStyle()` | Current style name, or `nil` after a direct `SetCornerStyle`/`SetTheme` edit. |
+| `Design:SetStyle(name)` | Apply a named style: `framework` ("RGX Framework", the default), `materialround` ("RGX Material Round"), `classic` ("WoW Classic") or `forever` ("WoW Forever", the layered look). The old id `retail` still works as an alias of `framework`. Returns `false` for unknown names without touching current state; `primary`/`accent` tokens are never modified. UI built through a brand (`brand:Build`, options panels with `addonBrand`) redraws as soon as the theme changes; other open windows re-skin on reload. |
+| `Design:GetStyle()` | The style id that was set, or `nil` after a direct `SetCornerStyle`/`SetTheme` edit. |
+| `Design:GetStyleId()` | Canonical id (`framework` / `materialround` / `classic` / `forever`) with aliases resolved. |
+| `Design:GetStyleLabel()` | Display name of the active style, such as `RGX Material Round`. |
+| `Design:ResolveStyle(name)` | Canonical id for a style id or legacy alias, or `nil` when unknown. |
+| `Design:WithStyle(name, fn)` | Run `fn` (typically a window builder) in a style, then restore the previous style, palette and corner treatment, even if `fn` errors. Unknown names raise an error. |
+| `Design:IsThemeOverride()` | True while the shared global theme override is on. It defaults on: only a saved `RGXFrameworkDB.themeOverride = false` opts an addon's own theme back in. |
+| `Design:ResolveAddonTheme(brand, brandStyle)` | The colours and style an addon should build with: its own `{ primary, accent }` and style, or the framework's main colour preset and chosen style while the override is on. Returns `theme, styleId`. |
+| `Design:WithAddonTheme(brand, brandStyle, fn)` | Run `fn` in the resolved addon theme and style (scoped, restored afterwards) and return its results. Addons build every window through this so the override reaches all their primary and accent colours. |
+| `Design:RegisterBrand(id, { primary, accent }, style)` | Register an addon's brand once and get a brand object. `brand:Build(fn)` builds UI in the resolved colours and style and remembers the brand on options panels and dropdowns built inside, so they redraw live when the theme changes (pass it to `UI:CreateOptionsPanel` as `addonBrand`; `brand` stays the header's brand text). `brand:Color(key)`, `brand:Hex(key)`, `brand:Colors()` and `brand:Style()` read the live values at paint time; `brand:OnChange(fn)` runs `fn` after every theme change (rebuild a hand-built window there). |
+| `Design:GetBrand(id)` / `Design:GetBuildBrand()` | The registered brand for an addon id / the brand whose `Build` is running. |
+| `Design:NotifyThemeChanged()` / `Design:OnThemeChanged(fn)` | Announce a change of the override, colour or style (the Theme tab and `/rgx style` call it); listeners without a brand subscribe with `OnThemeChanged`. Open RGX windows follow without a reload. |
+| `UI:SkinTab(button)` / `UI:PaintTab(button, state[, primary])` | Give an addon's own tab button the active style's tab look (the client's tab art in WoW Classic / WoW Forever, a rounded chip in RGX Material Round, the flat tab in RGX Framework) and colour it for `"active"`, `"hover"` or `"idle"`. |
+
+`Design.STYLE_ORDER` lists the canonical ids in display order.
 
 ```lua
 Design:SetStyle("classic")  -- square corners, warm palette; primary/accent untouched
 Design:GetStyle()            -- "classic"
 ```
 
-The active style persists in `RGXFrameworkDB.style`, restored on login before
-modules build. Any style combines with any color preset: styles own corners +
+The chosen style persists in `RGXFrameworkDB.style`; it is applied on login, before
+modules build, only while the shared theme override is on (the default). Any style combines with any color preset: styles own corners +
 structural tokens (`surface`/`border`/`text`), themes own brand colors
 (`primary`/`accent`). Retail/classic/forever palettes are starting points for
 in-game tuning; `framework` is the shipped default.
@@ -747,27 +817,30 @@ Dragged offsets are written to both the consumer `storage[offsetKey]` and the fr
 
 | Method | Description |
 |---|---|
-| `UI:CreateFontDropdown(parent, opts)` | Font selector dropdown |
-| `UI:CreateStatusBarDropdown(parent, opts)` | Texture selector dropdown |
-| `UI:CreateTextureDropdown(parent, opts)` | Texture selector dropdown |
-| `UI:OpenFontMenu(anchor, opts)` | Pop-up font menu |
+| `Fonts:CreateFontDropdown(parent, opts)` | Font selector dropdown (fonts module) |
+| `Fonts:AttachFontSelector(parent, db, key, opts)` | db-bound font selector row (what declarative `font` controls render) |
+| `UI:CreateStatusBarDropdown(parent, opts)` | Statusbar texture selector dropdown |
+| `Textures:CreateBarDropdown(parent, opts)` | Statusbar texture selector dropdown (textures module; see docs/TEXTURES.md) |
 | `UI:CreateColorPicker(parent, opts)` | Inline color swatch + picker; returns a control with `:Refresh()` to re-project storage |
 | `UI:CreateSlider(parent, opts)` | Numeric slider (`suffix` appends to the displayed value, e.g. `"%"`) |
 | `UI:CreatePanelAlpha(parent, opts)` | 0-100 panel-transparency slider with optional `{ label, value }` snap presets |
-| `UI:CreateTextInput(parent, opts)` | Single-line text input bound to storage (`placeholder`, `Enter`/`Escape` commit, Reset to default) |
+| `UI:CreateTextInput(parent, opts)` | Single-line text input bound to storage (`placeholder`, `Enter` commits, `Escape` cancels the edit, Reset to default) |
+| `UI:CreateStandardCard(parent, opts)` | The shared "General" settings card every RGX addon offers: minimap button, Addons menu, chat output, login message and chat prefix under the same storage keys; see [UI-CONTROLS](UI-Controls#standard-options-card) |
 | `UI:CreateSwitch(parent, opts)` | Canonical db-bound on/off switch; declarative `toggle` controls render this widget |
 | `UI:CreateToggle(parent, opts)` | Legacy imperative checkbox toggle (use `UI:CreateSwitch` for new on/off rows) |
 | `UI:CreateLabel(parent, opts)` | Text label (pass `width` to enable word wrap for long text; omit for single-line) |
-| `UI:CreateCheckbox(parent, text, opts)` | Legacy imperative checkbox row with label forwarding |
-| `UI:CreateDropdown(parent, opts)` | Generic dropdown |
+| `UI:CreateCheckbox(parent, text, opts)` | The standard tick box row with label forwarding. `opts.storage` + `opts.key` (+ `opts.default`) bind it to a saved boolean and `opts.onChange(value)` runs on each click |
+| `UI:CreateCard(parent, { title, switch = { storage, key, default, onChange } })` | A titled card; `switch` puts an on/off switch in the header that turns the whole card's options on or off (off dims the card and blocks its rows, `card:SetModuleEnabled(on)`). Switches belong in card headers; options inside a card are tick boxes |
+| `Dropdowns:CreateNestedDropdown(parent, opts)` | Generic dropdown (dropdowns module; retail uses MenuUtil, Classic falls back to legacy frames) |
+| `Dropdowns:CreateContextMenu(parent, opts)` | Context menu (dropdowns module) |
 | `UI:CreateResetButton(parent, callback)` | Reset button |
 | `UI:CreateSection(parent, opts)` | Section divider with optional title |
 | `UI:CreatePreviewFrame(parent, opts)` | Styled backdrop panel |
 
 ### Definition Editor (Source Development Slice)
 
-These additive methods exist on the feature source checkout, not the published
-`v2.7.9` archive. Check method availability before a consumer uses them. They
+These additive methods exist in the source checkout only, not in the addon
+package. Check method availability before a consumer uses them. They
 edit version-1 plain-text label data, not arbitrary Lua or a complete Studio project.
 
 | Method | Returns / behavior |
@@ -777,7 +850,7 @@ edit version-1 plain-text label data, not arbitrary Lua or a complete Studio pro
 | `UI:CreateDefinitionSession(data, onSave)` | Draft/saved session with `GetDefinition`, `GetDraft`, `Patch`, `Import`, `Export`, `Save`, `Cancel` |
 | `UI:CreateDefinitionEditor(parent, opts)` | Framework control editor with `opts.definition`, synchronous failure-isolated `opts.onSave`, and `.session`; returns `nil, error` on invalid initial data |
 
-Run `/rgx editor` for the in-game reference adapter. See [[UI Controls]] for the
+Run `/rgxf editor` for the in-game reference adapter. See [[UI Controls]] for the
 format, external editor command, persistence, and required manual checks.
 
 ### Options Panel
@@ -794,6 +867,9 @@ panel:Open()
 panel:SelectTab(1)
 panel:SelectTabByName("Appearance")
 ```
+
+`panel.openTimings` (`category`, `open`, `show`, `total`, in ms) and `panel.tabBuildTimings[index]` record where an
+open spends its time; with `/rgxf debug` on, an open or a tab build over 250ms is reported to chat.
 
 | Method | Description |
 |---|---|
@@ -846,7 +922,7 @@ local btn = MM:Create({
 | `btn:SetItemAction(itemID/nil)` | On opt-in secure buttons, arm/disarm a left-click item action; returns false in combat, ordinary mode, or for invalid IDs |
 | `btn.frame` | Raw WoW Button frame |
 
-### Secure item actions (since v2.7.17)
+### Secure item actions
 
 `MM:Create({ secure = true, ... })` opts into `SecureActionButtonTemplate`.
 Creation returns nil in combat. The template's `OnClick` is preserved; consumer
@@ -910,6 +986,31 @@ Sound:Register(name, opts)
 
 Level-up sound system with variant playback, default-sound muting, and SavedVar integration. Used by the level-up sound-pack products and other production consumers.
 
+Player sound files (files the player copies in themselves):
+
+```lua
+Sound:ProbeFile(path)            -- true when the game can play the file (played muted, stopped at once)
+Sound:ResolveFile(input, opts)   -- path | nil, tried
+-- input: full Interface\AddOns path (or one pasted from disk), a path from an addon folder's name, a file name or a bare name;
+--   extension optional and a wrong or doubled one corrected; spaces, underscores and hyphens interchangeable; quotes ignored
+-- opts: { folders = { "Interface\\AddOns\\MyAddon_Sounds\\", ... }, deep = true, extensions = { "ogg", "mp3", "wav" } }
+-- deep: also look inside the first folder (its own name, from an unzip, and Sound.SUBFOLDERS such as sounds, media\sounds)
+-- tried: every path probed, in order, for the "where we looked" message
+```
+
+Standard sound layout for RGX addons (`Sound.LAYOUT`): inside the addon, `sounds\wow_default\` (the game's own sounds it ships), `sounds\game\` (other games' sounds, or further group folders) and `sounds\user\` (shipped empty for the player's own files; an update replaces it); beside the addon, an optional `<Addon>_Sounds\` folder that updates never touch.
+
+```lua
+Sound:AddonFolders("MyAddon", "MyAddon_Sounds") -- { root, wowDefault, game, user, shared }
+Sound:UserFolders("MyAddon", "MyAddon_Sounds")  -- { shared, user }: where a player's own files may be, durable first
+Sound:LayoutGroup(path)                         -- addonName, "wow_default" | "game" | "user" | "shared" | other group
+Sound:ResolveFile(name, { addon = "MyAddon", shared = "MyAddon_Sounds", deep = true })
+```
+
+RGXSharedMedia follows the layout: sounds found in an addon's `sounds\user\` or `<Addon>_Sounds\` folder are listed under the `<Addon> User Sounds` pack (`SM:PackNameForPath(path)`), and `SM:RegisterUserSounds(addonName, entries)` registers an addon's user sounds into that pack.
+
+The game sees only files that existed when it started (a `/reload` is not enough for new files) and cannot list a folder, so an addon that stores a name the player typed should keep it and resolve it again after the next launch. `Sound.USER_FOLDER` (`Interface\AddOns\RGX_Sounds\`) is the default folder when an addon names none.
+
 ---
 
 ## DataBroker (`RGXDataBroker`)
@@ -918,7 +1019,11 @@ Level-up sound system with variant playback, default-sound muting, and SavedVar 
 local dataObj = DB:NewDataObject(name, attrs)
 ```
 
-LibDataBroker-compatible proxy data source with optional LDB bridge.
+Data objects for minimap and datatext displays.
+
+New-object and attribute-change notifications isolate consumer failures, including
+errors while formatting or reporting a callback error. Other callbacks continue
+with their original arguments.
 
 ---
 
@@ -932,6 +1037,10 @@ Combat-state callback library. Every method registers a handler; all dispatch is
 | `Combat:OnLeave(fn)` | Player leaves combat |
 | `Combat:OnKill(fn)` | Player gets a killing blow |
 | `Combat:OnPlayerDied(fn)` | Player dies |
+| `Combat:OnGroupMemberDied(fn)` | Another party/raid member dies; callback receives `name, guid, groupType` (`"party"` or `"raid"`) |
+| `Combat:OnBloodlust(fn)` | A Bloodlust-class aura or exhaustion debuff appears; callback receives the matching `spellID` |
+| `Combat:OnPowerInfusion(fn)` | Power Infusion (spell `10060`) appears on the player |
+| `Combat:OnInterrupt(fn)` | Player/pet successfully interrupts a target; callback receives `spellID, unit` |
 | `Combat:OnPlayerDamaged(fn)` / `OnPlayerHealed(fn)` | Player takes damage / is healed |
 | `Combat:OnCrit(fn)` / `OnCritHeal(fn)` | Player lands a crit / crit heal |
 | `Combat:OnLowHealth(fn)` | Player drops below low-health threshold |
@@ -939,6 +1048,10 @@ Combat-state callback library. Every method registers a handler; all dispatch is
 | `Combat:OnResourceCapped(fn)` / `OnResourceLow(fn)` | Primary resource capped / low |
 | `Combat:OnTargetLost(fn)` / `OnProc(fn)` | Target lost / proc detected |
 | `Combat:IsInCombat()` / `Combat:GetDuration()` | Query current combat state |
+
+Group-death callbacks use a roster cache populated on login, world entry and `GROUP_ROSTER_UPDATE`. A death reported for the player, an unknown unit or a restricted GUID does not fire. Bloodlust and Power Infusion use `RGXAuras`' accessible-only lookup and fire only on a false-to-true transition; the aura already present during initialization is a silent baseline, not a new application.
+
+Interrupt callbacks correlate a recognized player/pet interrupt spell with a target's interrupted cast or stopped channel within 0.25 seconds. A mismatched accessible `interruptedBy` GUID rejects the event; restricted values are never inspected.
 
 ---
 
@@ -956,6 +1069,20 @@ Combat-state callback library. Every method registers a handler; all dispatch is
 | `PB:GetPetLevel(id)` | Cached level |
 | `PB:ScanPetLevels()` / `PB:CheckPetLevels()` | Populate cache / diff scan → fire OnLevelUp |
 | `PB:SchedulePetLevelScan(delay)` | Delayed scan |
+
+---
+
+## Profession (`RGX:GetProfession()`)
+
+Profession skill and recipe acquisition callbacks. The module is registry-only; no public global is added and the `RGXProf` namespace is untouched.
+
+| Method | Description |
+|---|---|
+| `Profession:OnSkillUp(fn)` | `fn(name, newSkill, oldSkill, maxSkill, delta)` when a known profession's skill increases; multi-point gains are one callback |
+| `Profession:OnRecipeLearned(fn)` | `fn(spellID, skillLineIndex, professionName)` for a newly learned non-guild-perk spell; duplicate recipe events are suppressed per session |
+| `Profession:Cleanup()` | Unregister skill/recipe events and reset snapshot state; reinitialization seeds silently |
+
+`GetProfessions` / `GetProfessionInfo` supply skill snapshots on initialization and world entry. `SKILL_LINES_CHANGED` compares actual skill values: first sightings, replacement professions and decreases never emit a gain. `LEARNED_SPELL_IN_SKILL_LINE` supplies recipe events. Missing APIs leave the affected callback unsupported rather than fabricating an event.
 
 ---
 
@@ -1015,7 +1142,7 @@ Valid `HookNative` type names: `item`, `spell`, `unit`, `aura`, `pet`, `mount`, 
 
 ## SharedMedia (`RGXSharedMedia`)
 
-Multi-type media registry (`sound`, `statusbar`, `font`) with an external-addon scanner. No LibStub / LibSharedMedia dependency. Replaces per-addon local scanning (e.g. a consumer's local sharedmedia).
+Multi-type media registry (`sound`, `statusbar`, `font`) with a scan of installed addons for sound files. Replaces per-addon local scanning (e.g. a consumer's local sharedmedia).
 
 ```lua
 SM:Register(mediaType, name, path, opts)        -- register one entry
@@ -1026,7 +1153,7 @@ SM:RegisterFont(name, path, opts)                -- convenience for "font"
 SM:RegisterFontPack(packName, entries)          -- convenience for "font" batches
 SM:Fetch(mediaType, id) / SM:Find(mediaType, name) / SM:GetPath(mediaType, id)
 SM:List(mediaType, filter) / SM:ListPacks(mediaType)
-SM:Scan(includeGeneric)                         -- re-run scanners (DBM registrars, known-addon compat, generic addon-global scan)
+SM:Scan(includeGeneric)                         -- re-run the scan; includeGeneric = true crawls installed addons for sound files
 SM:QueueScan(delay, includeGeneric)             -- deduped delayed scan
 SM:ExcludeFolder(addonFolderName)               -- don't bridge sounds from this AddOn folder (see below)
 ```
@@ -1046,7 +1173,90 @@ RGX:RegisterMessage("RGX_SHAREDMEDIA_UPDATED", function(_, mediaType)
 end)
 ```
 
+### Coverage and boundaries
+
+**Since v2.22.0: generic sound-provider discovery.** Every scan includes bounded loaded-addon-root discovery and reads an already-installed external media registry through its public `HashTable("sound")` export. RGX does not embed or require that library, publish a replacement global, or enumerate files from the filesystem. Exported full audio paths are used as supplied, never synthesized from relative filenames. A public `ScanSoundFiles()` initializer can populate a provider's lazy `soundFiles` export. Public catalog providers exposing `List("aura")` and `AuraSound(key)` can supply resolved `soundFileName` / `soundFileID` records without exposing their private catalogs. No pack-name allowlist is used. Pooled numeric assets whose source addon is unknown are grouped as `External Media`, not attributed to a guessed pack.
+
+Sound registrations and `entry.path` / `GetPath("sound", id)` also accept positive integer FileDataIDs, preserved as numbers for playback. Other media types remain string-based. Numeric IDs are not sound-kit IDs or pretend filenames.
+
+External discovery remains sound-only. Nothing automatically discovers external fonts or statusbars: `SM:RegisterFont` / `SM:RegisterStatusBarPack` are registration APIs, while Textures' own bar registry remains separate. A provider that exposes neither registered assets, reachable full paths, nor a supported public export must explicitly use `SM:RegisterSoundPack`; an opaque private catalog cannot be enumerated by the runtime. Provider-supplied metadata alone is not proof that a file exists or plays; verify installation and playback separately.
+
+**Forever suppresses the whole-global crawl at login** (it causes a visible startup hitch on the beta client); bounded provider discovery still runs. A full generic scan can be requested with `SM:Scan(true)` or `SM:QueueScan(delay, true)`. Any addon load queues a coalesced provider scan regardless of its name; external-registry sound registrations also queue refreshes when that registry supports callbacks.
+
+**Scan-safety posture.** The generic crawl reads addon globals defensively: traversal and metadata reads are pcall-wrapped, with bounded depth, table, and entry caps (MAX_SCAN_DEPTH, MAX_TABLES_PER_SOURCE, MAX_SOUNDS_PER_SCAN), and loose or consumer-owned folders are skipped via `SM:ExcludeFolder`. The module calls no protected Blizzard APIs and never touches combat-protected state; a hostile or corrupted global produces no error in the scan path.
+
+**Adoption example.** BLU consumes this module as its entire external-sound pipeline: its `core/sounds/sharedmedia.lua` is a thin bridge that imports scan results into its own registry, forwards its public pack API to `SM:RegisterSoundPack`, and re-imports on every `RGX_SHAREDMEDIA_UPDATED`.
+
 ---
+
+## Triggers (`RGXTriggers`)
+
+Trigger state store — the substrate for the trigger evaluation engine (rgx-mod's Trigger → Conditions → Display pipeline). Trigger authors mutate clone-keyed state; the engine diffs every field write, sets `state.changed` only when a value actually changed or the clone is new, and stale clones cannot survive a sweep. Change notifications are failure-isolated.
+
+| Method | Behavior |
+|---|---|
+| `Triggers:New(id)` | Create a trigger instance; duplicate or malformed ids fail before anything registers |
+| `Triggers:Get(id)` | Look up an instance by id |
+| `Triggers:Remove(id)` | Clear a trigger's clones (with notifications), drop its handlers, remove it |
+| `Triggers:OnChanged(id, fn)` | `fn(id, states)` fires when that trigger's diff changed anything; returns an unsubscribe function |
+| `trigger:Update(cloneId, fields)` | Diff-apply fields to one clone; returns `changed, state` |
+| `trigger:UpdateProgress(cloneId, progress)` | Apply the guaranteed progress shape. Timed: `{ duration = seconds, autoHide = bool? }` sets `progressType = "timed"`, `duration`, `expirationTime = GetTime() + duration`. Static: `{ value = v, total = t > 0, inverse = bool? }` sets `progressType = "static"`. Switching forms clears the other form's fields in the same diff |
+| `trigger:Remove(cloneId)` | Remove one clone; notifies when a clone was removed |
+| `trigger:Sweep(keep)` | Remove every clone not present in the keep set (a `nil` keep set removes all); one coalesced notification; returns the number removed |
+| `trigger:Clear()` | Remove all clones; returns the number removed |
+| `trigger:States()` | The live clone-keyed state table (read-mostly) |
+| `trigger:Count()` | Number of live clones |
+
+`state.changed` describes the last write, not a sticky flag. Guaranteed progress fields (`progressType`, `duration`, `expirationTime`, `value`, `total`, `inverse`, `autoHide`) give conditions and displays one stable shape to read.
+
+---
+
+## Inventory
+
+Live item counts, inventory-change subscriptions and recipe-independent material
+aggregation. Obtain the module with `RGX:GetInventory()`; no global alias is published.
+
+| Method | Behavior |
+|---|---|
+| `Inventory:GetItemCount(itemID, includeBank?, includeReagentBank?)` | A known nonnegative count, including zero; `nil, reason` when the item is invalid or the count cannot be verified |
+| `Inventory:GetRemainingMaterials(steps, opts?)` | Merge an ordered material plan and subtract the current on-hand count once per distinct item |
+| `Inventory:OnChanged(fn)` | Call `fn(event, ...)` after a bag update or successful item-metadata response; returns an unsubscribe function |
+
+```lua
+local Inventory = RGX:GetInventory()
+local materials = Inventory:GetRemainingMaterials({
+    { crafts = 3, reagents = { [765] = 2 } },
+    { crafts = 2, reagents = { [765] = 1, [2447] = 1 } },
+})
+-- materials[765].requiredCount == 8
+local stop = Inventory:OnChanged(function(event, ...)
+    -- Requery counts/materials and refresh the consumer's display.
+end)
+-- stop() detaches only this subscription.
+```
+
+Plans contain `{ crafts = nonnegativeInteger, reagents = { [itemID] =
+nonnegativeInteger } }` entries. Invalid, inaccessible or overflowing definitions
+fail before client queries. Inputs are not modified. Each result is keyed by
+item ID and contains `itemID`, `requiredCount`, nullable `name`/`icon`/`link`,
+`onHandCount`, and `stillNeeded = max(0, requiredCount - onHandCount)`.
+**Unknown counts leave both `onHandCount` and `stillNeeded` nil**, never a
+fabricated zero or a claim that every unit is missing. Metadata may arrive later.
+
+`opts.includeBank` and `opts.includeReagentBank` default to false. The modern
+adapter maps reagent-bank inclusion to the fourth native argument, keeping
+`includeUses = false`; existing two-argument compatibility calls are unchanged.
+The established legacy two-argument fallback remains available, but a requested
+reagent-bank count is unknown there rather than guessed. Exposed flags do not
+establish that a storage system exists or is available on a particular client.
+Account-bank inclusion is not requested by this surface.
+
+Notifications prefer `BAG_UPDATE_DELAYED`, falling back to `BAG_UPDATE` where
+needed, and also report successful `GET_ITEM_INFO_RECEIVED` responses. Failed
+metadata loads do not trigger a refresh/request loop. Registration and callback
+dispatch use the existing framework event/emitter owners; no polling or
+parallel event frame is created. Skill progression, rank boundaries, recipe
+selection and UI remain consumer responsibilities.
 
 ## Event Callback Modules
 
@@ -1057,9 +1267,9 @@ Milestone/progression modules. Each method registers a pcall-wrapped callback. U
 | Achievement (`RGXAchievement`) | `OnEarned(fn)`, `OnCriteriaEarned(fn)` |
 | LevelUp (`RGXLevelUp`) | `OnLevelUp(fn)` |
 | Collectibles (`RGXCollectibles`) | `OnMount(fn)`, `OnToy(fn)`, `OnTransmog(fn)`, `OnHeirloom(fn)` |
-| Loot (`RGXLoot`) | `OnRareLoot(fn)`, `OnCurrencyGained(fn)` |
+| Loot (`RGXLoot`) | `OnItemLooted(fn)`, `OnRareLoot(fn)`, `OnCurrencyGained(fn)` |
 | Quest (`RGXQuest`) | `OnAccepted(fn)`, `OnComplete(fn)`, `OnTurnedIn(fn)`, `OnProgress(fn)` |
-| Honor (`RGXHonor`) | `OnLevelUp(fn)` |
+| Honor (`RGXHonor`) | `OnLevelUp(fn)`, `OnHonorGain(fn)` |
 | Delves (`RGXDelves`) | `OnCompanionLevelUp(fn)`, `OnLifeLost(fn)`, `OnLifeGained(fn)`, `GetCompanionLevel()`, `GetLivesRemaining()` |
 | Housing (`RGXHousing`) | `OnFavorGained(fn)`, `OnLevelUp(fn)`, `OnRewards(fn)`, `OnDecorCollected(fn)` |
 | TradingPost (`RGXTradingPost`) | `OnPurchase(fn)`, `OnCurrencyGained(fn)`, `GetCurrencyAmount()` |
@@ -1071,6 +1281,9 @@ World-map pin and waypoint primitives. Pin methods manage frames on the world ma
 
 | Method | Description |
 |---|---|
+| `RGXWorldMap:SetWaypoint(mapID, x, y[, { track = false }])` | Put the game's own map pin on `mapID` at zone coordinates `x, y` (0-100) and track it. Returns true only when the client confirms it was set; see [validation and failure behavior](WorldMap#user-waypoints) |
+| `RGXWorldMap:ClearWaypoint()` / `RGXWorldMap:CanSetWaypoint(mapID)` | Remove the map pin / whether the client can pin that map |
+| `RGXWorldMap:Nearest(places)` | The place nearest the player (`{ mapID or zoneID, x, y }` entries, zone coordinates 0-100), by world distance on the player's continent; returns the place and its distance in yards |
 | `RGXWorldMap:AddWorldMapIcon(pinFrame, icon, mapID, x, y, name)` | Place a pin on the world map |
 | `RGXWorldMap:RemoveWorldMapIcon(name)` | Remove a world-map pin by name |
 | `RGXWorldMap:UpdateWorldMapIcon(name, x, y)` | Update a world-map pin position |
@@ -1089,4 +1302,4 @@ World-map pin and waypoint primitives. Pin methods manage frames on the world ma
 
 The worldmap module registers with `category = "game"`. Every coordinate call is capability-gated: a flavor that lacks an API (for example `C_Map.GetMapWorldSize` on classic-era/tbc/mists) returns documented nils, never errors. The `RGXWorldMap` global is a compatibility alias.
 
-As of **v2.1.0** every module above is loaded by the XML loader. There are no dormant modules.
+Every module above is loaded by the XML loader. There are no dormant modules.

@@ -45,6 +45,10 @@ end)
 
 One real Blizzard registration per type, ever — all RGX consumers for that type share a single pcall-guarded entry point. Registrations are session-persistent by design (Blizzard offers no unregister).
 
+Error formatting and diagnostic reporting are isolated too: they cannot interrupt
+later native hooks or composed lines, or escape a failing hover builder. This
+does not sanitize native tooltip payloads or establish combat/taint safety.
+
 ## API
 
 | Method | Returns | Notes |
@@ -54,4 +58,4 @@ One real Blizzard registration per type, ever — all RGX consumers for that typ
 | `Tip:Attach(frame, builder)` | boolean | `builder(frame)` → opts table or nil |
 | `Tip:HookNative(typeName, callback)` | boolean | `callback(tooltip, data)`; false on unknown type |
 
-Source: [`library/tooltip/tooltip.lua`](https://github.com/RGXMods/RGX-Framework/blob/main/library/tooltip/tooltip.lua). Test it in-game via [[RGX-Hello|Testing]]'s Tooltip tab.
+Source: [`libraries/tooltip/tooltip.lua`](https://github.com/RGXMods/RGX-Framework/blob/main/libraries/tooltip/tooltip.lua). Test it in-game via [[RGX-Hello|Testing]]'s Tooltip tab.

@@ -17,7 +17,7 @@ helper or a new public module for every file.
 | Design/media | theme colors and frame primitives in Design; registries in media modules | Extend existing presentation contracts for skins; keep geometry/state in UI, not per-skin consumer forks |
 | Game modules | registered with `category = "game"`, capability/flavor gates and lifecycle initialization | Keep domain state separate; verify callback contracts and missing capabilities before new DSL routes |
 | Contract/MCP | local validation/preflight now delegate to the shared engine; availability comes from schema annotations | Shared vectors verify MCP/direct reports; remaining normalization/generation/editor scope stays in #8 |
-| Runtime tests | `tools/ci/*-check.mjs` plus `tests/database_test.lua`; the runtime DB diagnostic harness relocated out of the runtime package (#79), now covered headless via `tools/ci/database-runtime-test.mjs` | Diagnostic harness no longer XML-loaded; in-game `/rgx dbtest` reports the relocation |
+| Runtime tests | `tools/ci/*-check.mjs` plus `tests/database_test.lua`; the runtime DB diagnostic harness relocated out of the runtime package (#79), now covered headless via `tools/ci/database-runtime-check.mjs` | Diagnostic harness no longer XML-loaded; in-game `/rgxf dbtest` reports the relocation |
 
 ### Ordered Structural Work
 
@@ -26,7 +26,7 @@ helper or a new public module for every file.
    is not integrated behavior.
 2. Integrate the local shared-validation correction in `contract/engine/` and MCP;
    retain runtime Lua validation and conformance against the same supported forms.
-3. Verify/integrate the local options-rendering separation. `library/ui/options.lua`
+3. Verify/integrate the local options-rendering separation. `libraries/ui/options.lua`
    composes tabs and calls existing scroll/column/flow/control factories through
    a private seam; core supplies resolved declarations and retains lifecycle.
    This follow-on is separate from the committed beta.3 snapshot and
@@ -34,16 +34,47 @@ helper or a new public module for every file.
 4. Complete page/card composition and modular skin resolution through their
    existing owners, with consumer/client evidence. Column distribution alone
    is not a card model; palette selection alone is not a native frame skin.
-5. Relocate the runtime DB diagnostic only with an explicit supported replacement
-   for `/rgx dbtest`. Directory taxonomy moves come after dependency checks,
+5. The runtime DB diagnostic is relocated (#79): `tools/ci/database-runtime-check.mjs` covers it headless and
+   `/rgxf dbtest` reports the move. Directory taxonomy moves come after dependency checks,
    not before correctness or as a substitute for responsibility separation.
 
 These are scoped follow-ups under
-[#32](https://gitlab.dicematrix.cloud/rgxmods/warcraft/RGX-Framework/-/issues/32),
-contract engine [#8](https://gitlab.dicematrix.cloud/rgxmods/warcraft/RGX-Framework/-/issues/8),
-layout [#11](https://gitlab.dicematrix.cloud/rgxmods/warcraft/RGX-Framework/-/issues/11)
-and themes [#21](https://gitlab.dicematrix.cloud/rgxmods/warcraft/RGX-Framework/-/issues/21).
+#32,
+contract engine #8,
+layout #11
+and themes #21.
 This review records implementation seams, not completed refactors.
+
+---
+
+## Master Capability Inventory — issue #133
+
+The source-of-truth inventory is machine-readable and checked in CI:
+
+- `contract/schemas/rgx-api.catalog.json` remains the runtime-derived owner,
+  getter, global, category, flavor and public-method catalog for registered
+  modules.
+- `contract/capability-plan.json` adds the authored Core inventory, research
+  candidates, ownership decisions, traditional-library replacement matrix and
+  dependency-aware implementation sequence.
+- `contract/domain-research.json` records native-domain discovery, overlap and
+  evidence requirements. Domain presence is not implementation approval.
+- `contract/schemas/rgx-capability.registry.json` is the generated master
+  registry. `node tools/ci/capability-registry-check.mjs` validates it and
+  `arch-check` rejects drift.
+
+Current reconciliation: 10 XML-loaded Core Lua files, **32 registered modules**
+(**15 library + 17 game**) across **31 directories**, and **60 runtime Lua files
+= 60 XML script entries**. The player archive contains **111 runtime files**.
+Fifteen library registrations occupy 14 directories because Colors and
+ColorPicker share `libraries/colors`. Inventory is registry-only; Locale has no
+typed getter. Implemented does not imply per-client or consumer validation;
+the registry keeps those states separate.
+
+Resource ownership stays split: SharedMedia owns generic pack/path discovery
+and interoperability; Fonts, Textures and Sound own their specialized metadata
+and behavior; Colors and Design own their respective general and theme palettes.
+There is no automatic mirror unifying those specialized registries.
 
 ---
 
@@ -58,7 +89,7 @@ Consumer addons
       ↓  RequiredDeps: RGX-Framework
 Public RGX API (RGXFramework / RGXAddon / Get* / RegisterModule)
       ↓
-Runtime (core → modules/libraries → modules/game)
+Runtime (core → libraries → modules)
       ↔  conforms to
 Canonical contract (contract/schemas + contract/engine)
       ↓  consumed by
@@ -67,13 +98,13 @@ MCP adapter · editor · CI · future Studio
 
 | Layer | Lives in | Ships to players | Rules |
 |---|---|---|---|
-| Runtime kernel | `core/` | Yes | Registry, events, timers, DB, compat, lifecycle only; feature systems belong in modules |
-| Framework libraries | `modules/<library>` | Yes | `category = "library"`; reusable by any consumer |
+| Runtime kernel | `core/` | Yes | Registry, events, timers, DB, compat, lifecycle only; feature systems belong in `libraries/` or `modules/` |
+| Framework libraries | `libraries/<library>` | Yes | `category = "library"`; reusable by any consumer |
 | Game adapters | `modules/<game>` | Yes | `category = "game"`; WoW-domain events gated by flavor capability |
-| Public API | `RGXFramework`, `RGXAddon`, `Get*` | Yes | Frozen 31-global surface — `npm run arch-check` fails any new `_G` write |
+| Public API | `RGXFramework`, `RGXAddon`, `Get*` | Yes | Frozen 34-global surface — `npm run arch-check` fails any new `_G` write |
 | Contract | `contract/schemas`, `contract/engine` | No | Machine form of the declarative API; runtime remains authoritative for behavior |
 | Tooling | `tools/rgx-mcp`, `tools/ci`, `tools/reference`, `tools/release`, `tools/wiki` | No | Adapters over the contract; never own RGX semantics |
-| Tests | `tools/ci/*-check.mjs`, `modules/*/tests/` | Normally no | Headless checks stay outside runtime; XML still explicitly loads the `/rgx dbtest` diagnostic |
+| Tests | `tools/ci/*-check.mjs`, `modules/*/tests/` | Normally no | Headless checks stay outside runtime; the `/rgxf dbtest` diagnostic is no longer XML-loaded (#79) |
 | WoW reference | `.reference/` (untracked trees + tracked manifests/provenance) | No | Generated cache; sync via `tools/reference/sync-*.mjs` |
 
 Two machine-enforced invariants (`npm run arch-check`, wired into shared CI):
@@ -83,8 +114,7 @@ Two machine-enforced invariants (`npm run arch-check`, wired into shared CI):
   graph is acyclic, `flavors` declarations have matching central gates in
   `core/compat.lua`, every module declares a `category`, and the public global
   surface stays frozen.
-- **Runtime boundary** (`tools/ci/runtime-boundary-check.mjs`): no `core/` or
-  `modules/` Lua may reference `tools/`, `contract/`, `.reference/`,
+- **Runtime boundary** (`tools/ci/runtime-boundary-check.mjs`): no `core/`, `libraries/`, or `modules/` Lua may reference `tools/`, `contract/`, `.reference/`,
   `rgx-mcp`, or `node_modules`, and may never use `require`/`dofile`/`loadfile`
   — WoW addons load exclusively through the TOC/XML manifest.
 
@@ -98,7 +128,7 @@ RGX-Framework exposes a single global table:
 _G.RGXFramework
 ```
 
-Every module and every consumer addon references this same table. There is no LibStub, no version negotiation, and no embedding — one addon, one instance.
+Every module and every consumer addon references this same table. There is no library loader, no version negotiation, and no embedding — one addon, one instance.
 
 ---
 
@@ -121,44 +151,45 @@ WoW loads files in the order declared in `RGX-Framework.xml`. The framework uses
 0. core/compat.lua, core/compat_api.lua — capability foundation before registration
 1. core/core.lua            — global object, module registry, Mixin, CopyTable, Clamp, Lerp, TableCount, Print/Warn/Error/Debug
 2. core/systems/config.lua  — framework defaults (debugMode, default font, size, flags)
-3. core/systems/database.lua— RGX:DB(name, defaults), RGX:InitDatabase()
-3b. `tests/database_test.lua` (relocated, #79) — the DB diagnostic harness now lives out of the runtime package and is exercised headless via `tools/ci/database-runtime-test.mjs`
-4. core/systems/events.lua  — RegisterEvent, RegisterMessage, CreateEmitter, ADDON_ACTION_BLOCKED monitor
+3. core/systems/database.lua— RGX:DB(name, defaults)
+3b. `tests/database_test.lua` (relocated, #79) — the DB diagnostic harness now lives out of the runtime package and is exercised headless via `tools/ci/database-runtime-check.mjs`
+4. core/systems/events.lua  — RegisterEvent, RegisterMessage, CreateEmitter and deferred native registration; no automatic ADDON_ACTION_BLOCKED/FORBIDDEN monitor is installed
 5. core/systems/runtime.lua — After, Every, CancelTimer, Hook, RegisterSlashCommand, combat queue, Safe* helpers
 6. core/systems/utils.lua   — Trim, Split, TableKeys/Values/Contains/Map/Filter/Find, MergeTable, Round, Format, Clamp, StartsWith, EndsWith
 
-6b. library/locale/locale.lua, overrides.lua — locale registry and framework translations
-7. library/dropdowns/dropdowns.lua  — CreateNestedDropdown, CopyItem, NormalizeItems, ForceWidth, AddInlineButton
-8. library/fonts/definitions.lua    — 36 font definitions, unavailableFonts blocklist
-9. library/fonts/init.lua           — Fonts:Init(), RegisterModule("fonts")
-10. library/fonts/registry.lua      — Register, RegisterAddonFont, RegisterFontPack
-11. library/fonts/query.lua         — GetPath, Get, Exists, IsAvailable, List, ListAvailable, FindByPath
-12. library/fonts/defaults.lua      — SetDefault, GetDefault, SetDefaultSize, SetDefaultFlags, SetAutoScale
-13. library/fonts/apply.lua         — Apply, Quick, ApplyChildren, CreateString, FromTemplate
-14. library/fonts/normalize.lua     — SplitFlags, NormalizeFlags, DescribeFlags, GetFlagPresets, NormalizeFontPath
-15. library/fonts/styles.lua        — NormalizeStyle, NormalizeColorValue, CreateStyle, ApplyStyle/ApplyTextStyle
-16. library/fonts/grouping.lua      — BuildGroupedFontItems, _groupedFontsCache
-17. library/fonts/dropdowns.lua     — CreateFontDropdown, buildItems
-18. library/fonts/controls.lua      — CreateFontSettingControl
-19. library/fonts/menuitems.lua     — CreateFontMenuItems, CreateFlagMenuItems, CreateSizeMenuItems, CreateStyleMenuItems
-20. library/fonts/selectors.lua     — CreateStyleSelector, CreateSimpleFontSelector, AttachStyleSelector, AttachFontSelector
-21. library/fonts/preview.lua       — FontPreview:Create, _ApplyPreviewSelection
-22. library/colors/colors.lua       — full color API (lookup, math, wrapping, apply, picker)
-23. library/colors/colorpicker.lua  — HSV color picker widget
-24. library/textures/textures.lua   — statusbar texture registry, LSM import
-25. library/design/design.lua       — Design.Colors static palette, visual building blocks
-25b. library/display/display.lua    — positioned/scalable display elements, drag edit mode
-26. library/ui/controls.lua         — UI control factory (slider, toggle, label, dropdown, etc.)
-27. library/ui/options.lua          — CreateOptionsPanel (tabbed settings window)
-27b. library/ui/layout.lua, profiles.lua, guide.lua — composition, profiles and guide
-28. library/minimap/minimap.lua     — circular-drag minimap button
-29. library/sharedmedia/sharedmedia.lua — multi-type media registry, DBM/known-addon/generic scanners
+6b. libraries/locale/locale.lua, overrides.lua — locale registry and framework translations
+7. libraries/dropdowns/dropdowns.lua  — CreateNestedDropdown, CopyItem, NormalizeItems, ForceWidth, AddInlineButton
+8. libraries/fonts/definitions.lua    — 36 font definitions, unavailableFonts blocklist
+9. libraries/fonts/init.lua           — Fonts:Init(), RegisterModule("fonts")
+10. libraries/fonts/registry.lua      — Register, RegisterAddonFont, RegisterFontPack
+11. libraries/fonts/query.lua         — GetPath, Get, Exists, IsAvailable, List, ListAvailable, FindByPath
+12. libraries/fonts/defaults.lua      — SetDefault, GetDefault, SetDefaultSize, SetDefaultFlags, SetAutoScale
+13. libraries/fonts/apply.lua         — Apply, Quick, ApplyChildren, CreateString, FromTemplate
+14. libraries/fonts/normalize.lua     — SplitFlags, NormalizeFlags, DescribeFlags, GetFlagPresets, NormalizeFontPath
+15. libraries/fonts/styles.lua        — NormalizeStyle, NormalizeColorValue, CreateStyle, ApplyStyle/ApplyTextStyle
+16. libraries/fonts/grouping.lua      — BuildGroupedFontItems, _groupedFontsCache
+17. libraries/fonts/dropdowns.lua     — CreateFontDropdown, buildItems
+18. libraries/fonts/controls.lua      — CreateFontSettingControl
+19. libraries/fonts/menuitems.lua     — CreateFontMenuItems, CreateFlagMenuItems, CreateSizeMenuItems, CreateStyleMenuItems
+20. libraries/fonts/selectors.lua     — CreateStyleSelector, CreateSimpleFontSelector, AttachStyleSelector, AttachFontSelector
+21. libraries/fonts/preview.lua       — FontPreview:Create, _ApplyPreviewSelection
+22. libraries/colors/colors.lua       — full color API (lookup, math, wrapping, apply, picker)
+23. libraries/colors/colorpicker.lua  — HSV color picker widget
+24. libraries/textures/textures.lua   — statusbar texture registry
+25. libraries/design/design.lua       — Design.Colors static palette, visual building blocks
+25b. libraries/display/display.lua    — positioned/scalable display elements, drag edit mode
+26. libraries/ui/controls.lua         — UI control factory (slider, toggle, label, dropdown, etc.)
+27. libraries/ui/options.lua          — CreateOptionsPanel (tabbed settings window)
+27b. libraries/ui/layout.lua, profiles.lua, guide.lua — composition, profiles and guide
+28. libraries/minimap/minimap.lua     — circular-drag minimap button
+28b. libraries/timers/timers.lua      — timer bars (countdown and progress)
+29. libraries/sharedmedia/sharedmedia.lua — multi-type media registry and the generic sound scan of installed addons
 30. modules/combat/combat.lua       — combat enter/leave/kill/crit/low-health/encounter callbacks
 31. modules/petbattles/petbattles.lua — pet battle level/capture/state callbacks
 32. modules/reputation/reputation.lua — reputation and renown tracking callbacks
-32b. modules/auras/auras.lua, library/tooltip/tooltip.lua — aura boundary and tooltip composition
-33. library/databroker/databroker.lua — NewDataObject, LDB bridge
-34. library/sound/sound.lua         — Sound:Register, variant playback, SavedVar integration
+32b. modules/auras/auras.lua, libraries/tooltip/tooltip.lua — aura boundary and tooltip composition
+33. libraries/databroker/databroker.lua — NewDataObject
+34. libraries/sound/sound.lua         — Sound:Register, variant playback, SavedVar integration
 35. modules/achievement/achievement.lua — achievement unlock callbacks
 36. modules/levelup/levelup.lua     — level-up callbacks
 37. modules/quest/quest.lua         — quest lifecycle and progress callbacks
@@ -169,8 +200,11 @@ WoW loads files in the order declared in `RGX-Framework.xml`. The framework uses
 42. modules/prey/prey.lua           — prey hunt callbacks
 43. modules/collectibles/collectibles.lua — mount/pet/toy unlock callbacks
 44. modules/loot/loot.lua           — loot and currency callbacks
+44b. modules/inventory/inventory.lua — live item counts, material aggregation and change notification
+44c. modules/triggers/triggers.lua — trigger state store (clone-keyed states, engine-diffed changed, sweep)
+44d. modules/worldmap/worldmap.lua — map pins and nearest-place lookup
 
-45. core/commands.lua        — /rgx slash command handler (modules, fonts, debug)
+45. core/commands.lua        — /rgxf slash command handler (modules, fonts, debug)
 46. core/initialization.lua  — ADDON_LOADED handler, database init, module TryInit, OnReady lifecycle
 ```
 
@@ -241,7 +275,7 @@ RGX:GetSound()      -- "sound" → RGXSound
 
 ### Dormant Modules
 
-As of v2.1.0, there are no dormant modules. All in-tree modules are loaded by the XML loader.
+There are no dormant modules. All in-tree modules are loaded by the XML loader.
 
 ### Flavor-gated modules
 
@@ -251,25 +285,15 @@ Feature modules that can only exist on specific client families skip registratio
 
 Every module declares its architectural class at registration:
 `category = "library"` for framework capabilities consumed by any addon
-(fonts, colors, textures, dropdowns, ui, design, display, minimap, tooltip, databroker,
-sharedmedia, sound, locale) and `category = "game"` for WoW-domain adapters
+(fonts, colors, colorpicker, textures, dropdowns, ui, design, display, minimap, timers,
+tooltip, databroker, sharedmedia, sound, locale) and `category = "game"` for WoW-domain adapters
 (auras, quest, combat, levelup, housing, and the rest). `depends` lists must
 load earlier in `RGX-Framework.xml` — the checker proves it. `stability`
 (`stable | experimental | deprecated | internal`) is recorded alongside; the
 machine-readable API catalog milestone formalizes it further. The global
-namespace is frozen at 32 names: `module-graph-check.mjs` fails both when a
+namespace is a frozen allowlist: `module-graph-check.mjs` fails both when a
 new `_G.RGX*` write appears and when an allowlisted global stops being
 written.
-
-Previously dormant modules and when they were re-enabled:
-
-| Module | Global | Re-enabled |
-|---|---|---|
-| SharedMedia | `RGXSharedMedia` | v2.0.0 |
-| PetBattles | `RGXPetBattles` | v2.0.0 |
-| Reputation | `RGXReputation` | v2.0.0 |
-| Combat | `RGXCombat` | v2.1.0 |
-| Achievement, LevelUp, Quest, Honor, Delves, Housing, TradingPost, Prey | various | v2.1.0 |
 
 ---
 
@@ -281,8 +305,8 @@ When WoW fires `ADDON_LOADED` for `"RGX-Framework"`:
 
 1. Initialize `_G.RGXFrameworkDB` (or reuse existing)
 2. Set `RGX.db = _G.RGXFrameworkDB`
-3. Call `TryInit("RGXFonts")` — runs `Fonts:Init()`
-4. Call `TryInit` for each active module: SharedMedia, Combat, PetBattles, Reputation, Achievement, LevelUp, Quest, Honor, Delves, Housing, TradingPost, Prey, Collectibles, Loot
+3. Call `TryInit("fonts", "RGXFonts")` — runs `Fonts:Init()`
+4. Call `TryInit` for each active module with startup work: SharedMedia, Combat, PetBattles, Reputation, Auras, Tooltip, Achievement, LevelUp, Quest, Honor, Delves, Housing, TradingPost, Prey, Collectibles, Loot and Inventory. `TryInit("triggers", "RGXTriggers")` is also present but is a no-op because Triggers has no `Init`; other modules either self-initialize at load or need no startup hook. Worldmap's optional pin-pool reset is not required for readiness.
 5. Set `RGX._ready = true`
 6. Fire all queued `OnReady` callbacks
 7. Unregister the ADDON_LOADED handler

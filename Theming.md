@@ -119,7 +119,7 @@ Concretely, in `SetTheme`:
   `Theme.accent` is replaced only if a normalizable accent was found.
 
 **Observable consequence:** passing only a primary keeps the previous
-(global) accent. This is the "gold accent fallback" seen on SQP Forever
+(global) accent. This is the "gold accent fallback" seen on consumer Forever
 options tabs — a consumer that calls `SetTheme({ primary = gold })` gets the
 gold primary it asked for while `accent` remains whatever was previously
 active (for example the framework's purple default, or another consumer's
@@ -160,24 +160,16 @@ produces a mixed pair.
 
 | Layer | Owns | Stored in | Persisted as |
 |---|---|---|---|
-| Interface style (`Design:SetStyle`, `framework`/`retail`/`classic`/`forever`) | Corner treatment + all 12 structural palette keys | `Design.Colors` + `Design.cornerStyle` | `RGXFrameworkDB.style` |
+| Interface style (`Design:SetStyle`: `framework` / `materialround` / `classic` / `forever`) | Corner treatment, button and header treatment, all structural palette keys (including `ring` and `headerFill`) | `Design.Colors` + `Design.cornerStyle` | `RGXFrameworkDB.style` |
 | Color preset (`Design:SetThemePreset`) | Complete `{primary, accent}` pair | `Design.Theme` + `Design.currentPreset` | `RGXFrameworkDB.themePreset` |
 | Consumer theme (`Design:SetTheme` / `WithTheme`) | `primary`/`accent` (partial OK) | `Design.Theme` (scoped restore for `WithTheme`) | not persisted |
 
-On login the framework re-applies the persisted style (`SetStyle`) and color
-preset (`SetThemePreset`) before modules build UI, in that order. Explicit
+While the shared theme override is on (the default), the framework applies the persisted style (`SetStyle`) and colour pair
+(preset or the Primary/Secondary picks) on login before modules build UI, in that order; while it is off, nothing
+is applied and every addon keeps its own look. Explicit
 consumer `SetTheme`/`WithTheme` calls at construction time take precedence
 for the elements they build; the settings selectors continue to override
 the global tokens when the operator changes them.
-
-The `forever` style palette is a **starting point** for in-game tuning, not
-native Forever client styling — client-export fidelity is pending operator
-evidence tracked in
-[#21](https://gitlab.dicematrix.cloud/rgxmods/warcraft/RGX-Framework/-/issues/21).
-Follow #21's phase order: stabilize the BLU-derived SQP layout
-([#16](https://gitlab.dicematrix.cloud/rgxmods/warcraft/RGX-Framework/-/issues/16))
-before switching skins, then verify actual flavor assets/build and in-game
-rendering.
 
 ## Current Scope and Modular Skin Direction
 
@@ -188,7 +180,7 @@ updates primary/accent (and their aliases); structural colors still come from
 complete skin override just because those names are readable color tokens.
 
 Complete texture/frame skin selection remains tracked in
-[#21](https://gitlab.dicematrix.cloud/rgxmods/warcraft/RGX-Framework/-/issues/21).
+#21.
 Its intended ownership is:
 
 - **Design/media:** theme keys, resolution/fallback, textures, borders and fonts.
@@ -198,7 +190,7 @@ Its intended ownership is:
 Build on the existing `SetTheme`/`WithTheme` and UI factories. A skin swap must
 preserve layout, callbacks and saved settings, including controls created lazily
 after panel construction. A color preset does not prove native Forever styling.
-Follow #21's phase order: stabilize the BLU-derived SQP layout before switching
+Follow #21's phase order: stabilize the established consumer layout before switching
 skins, then verify actual flavor assets/build and in-game rendering.
 
 ---
@@ -222,33 +214,96 @@ local accent  = Design:GetColor("accent")
 | `accent` | `#bc6fa8` | Purple | Secondary highlight; active states |
 
 The framework settings **Main color** preset selector stores its choice in
-`RGXFrameworkDB.themePreset`; the corner selector stores `cornerStyle`.
-Existing widgets need a reload to rebuild with the selected theme/corners.
-Explicit consumer themes and corner options continue to take precedence.
+`RGXFrameworkDB.themePreset`. Each interface style owns its corner shape, so there is no separate corner
+choice. Existing widgets need a reload to rebuild with the selected theme; the Theme card has a Reload UI
+button. Explicit consumer themes and corner options continue to take precedence.
 
 ### Interface Styles
 
-`Design:SetStyle(name)` selects a full visual style — corner treatment plus
-structural palette — independently of the primary/accent color presets:
+`Design:SetStyle(name)` selects a full visual style: corner treatment, how cards, section headers and
+buttons are drawn, and the structural palette. It is independent of the primary/accent color presets.
+There are four styles; none of them changes what an addon looks like until the operator (or the addon,
+through `WithStyle`) selects it, and `RGX Framework` stays the default.
 
-| Style | Corners | Look |
-|---|---|---|
-| `framework` (default) | rounded | Custom RGX dark navy used across the board |
-| `retail` | rounded | Retail-flavored blue steel |
-| `classic` | square | Classic-flavored warm stone |
-| `forever` | square | Forever-flavored deep green |
+| Style | Id | Corners | Look |
+|---|---|---|---|
+| RGX Material Round | `materialround` | rounded | Rounded cards, header bands, buttons and the controls inside an options panel (switches as pills, sliders with a rounded track, fill and thumb, rounded text boxes, checkboxes, reset chips and tab chips) on grey; the panel ring is the mod's `primary` colour and card titles are its `accent` colour |
+| RGX Framework (default) | `framework` | square | The original RGX look: dark navy, square cards, buttons and header bands |
+| WoW Classic | `classic` | the game's own frames (cut corners) | Warm stone palette on the client's classic frames: the gold-edged dialog border on windows, the tooltip border on cards, and the client's own button, tick box, slider and tabs |
+| WoW Forever | `forever` | the game's metal window frame, flat layered panels inside | A layered game-window look: the client's metal frame on windows, and inside it flat panels in layers of depth derived from the mod's own `primary` colour (see Layered palette below), tinted tooltip-border cards, flat header bands, pale text and a bright title tint, with the client's own button, tick box, slider and tabs |
 
+`Design:IsRoundedControls()` is true when the active style draws the controls as shaped panels (`controlStyle = "rounded"`: Material Round); `Design:CreateRoundedShape(host, opts)` draws that shape (a pill, box or dot) for a custom control. Dropdown triggers take the active style's surface, hover and ring colours, and its shape when the controls are shaped.
+
+What each style draws for each primitive (the `style-matrix` check builds every cell):
+
+| Primitive | Framework | Material Round | Classic | Forever |
+|---|---|---|---|---|
+| Window | rounded panel | rounded panel | the client's gold-edged dialog border (`UI-DialogBox-Border`) | the client's `Dialog` metal frame |
+| Card body | square backdrop | rounded panel | the client's tooltip border (`UI-Tooltip-Border`) | the client's tooltip border, tinted with the palette's border layer, over a flat panel fill |
+| Header band | square backdrop | rounded band | title over the client's divider line | a flat band in the palette's header layer with a one-pixel border |
+| Button | square backdrop | rounded panel | the client's `UIPanelButtonTemplate` | the client's `UIPanelButtonTemplate` |
+| Tick box | Blizzard box textures | rounded | the client's `UICheckButtonTemplate` | the client's `UICheckButtonTemplate` |
+| Slider | flat bar | pill and round thumb | the client's minimal slider bar and knob | the client's minimal slider bar and knob |
+| Tab | flat | rounded chip | the client's tab art (gold when active) | the client's tab art (gold when active) |
+| Text box | the client's `InputBoxTemplate` | rounded | the client's `InputBoxTemplate` | the client's `InputBoxTemplate` |
+| Switch | flat | pill | the client's bar and knob, primary fill when ON | the client's bar and knob, primary fill when ON |
+| Reset button | flat chip | rounded chip | the client's reset icon | the client's reset icon |
+| Dropdown trigger | flat backdrop | rounded box | the client's input frame and arrow | the client's input frame and arrow |
+
+**Blizzard frame assets.** Classic and Forever draw windows, cards and buttons with the game client's own art. A
+style names its layouts in `blizzard` (`{ frame = "Dialog", card = "InsetFrameTemplate", button = "panel", checkbox = "native" }`; a value `border:dialog` or `border:tooltip` draws the classic client border from its texture file instead of a layout):
+`Design:ApplyBlizzardFrame(frame, role)` lays the named `NineSliceLayouts` entry out with the client's
+`NineSliceUtil`, over a flat fill in the style's surface colour, and buttons and tick boxes are built from the client's own `UIPanelButtonTemplate` and `UICheckButtonTemplate` (a client without a template gets the dialog button and box textures). A layout is used only when the running client has it and every atlas it
+names; otherwise the style's own frame art (`frameArt`) is drawn, so every client still gets a framed panel.
+The client art is not tinted: a brand colour shows in titles, ticks, switches and links, not in the metal.
+
+**Layered palette.** A style with `layered = true` (WoW Forever) derives its structural colours from the mod's own
+`primary` colour each time a window is built, so every addon's brand, the global override and a live colour change
+all give their own layers. `Design:LayeredPalette(primary)` returns them as plain `{r, g, b}` tables, every one keeping the
+brand's hue (a grey brand stays neutral): `frame` (near black, the window fill), `row`, `panel` (cards),
+`header`, `hover`, `rowSelected`, `border` (mid-bright, fully opaque), `muted`, `text` and `title`. The style maps them onto
+`background`, `panelAlt`, `surface`, `headerFill`, `hover`, `border`/`ring`, `subtext`, `text`, and `Design:TitleColor("layered")`
+gives card titles. A layered window keeps the client's metal frame but fills flat; no rock or marble backgrounds are drawn.
+
+`frameArt` (`classic` or `forever`) names the fallback art: `Design.FRAME_ART` holds each art's textures, corner size, frame width and inner-line inset. 
+
+`Design.STYLE_ORDER` lists them in this order. Earlier releases listed a `retail` style that
+was never built out; that id still works as an alias (`retail` -> `framework`). 
 ```lua
-Design:SetStyle("classic") -- square corners, warm palette; primary/accent untouched
-Design:GetStyle()          -- "classic"; nil after direct SetCornerStyle/SetTheme edits
+Design:SetStyle("materialround") -- rounded cards, header bands and buttons; primary/accent untouched
+Design:GetStyle()                -- the id that was set ("materialround", or "retail" if that alias was set)
+Design:GetStyleId()              -- canonical id: "framework" / "materialround" / "classic" / "forever"
+Design:GetStyleLabel()           -- "RGX Material Round"
 ```
 
-The choice persists in `RGXFrameworkDB.style` and re-applies on login.
-Styles take effect on UI built after the call; already-open windows re-skin
-on reload, same as the corner selector. Retail/classic/forever palettes are
-starting points for in-game tuning.
+**Brand colours belong to the mod, not the style.** Each mod defines its own primary and secondary (accent)
+colours when it is created (`SetTheme`, `WithTheme` or a preset) and the framework pipes that pair into
+whichever style is active, so all four styles are branded the same way. `RGX Framework`, `WoW Classic` and `WoW Forever`
+use the pair for highlights, section-header frames and hover states (Forever colours its layers from `primary`); `RGX Material Round` additionally
+colours the panel ring from `primary` and card titles and the button hover label from `accent`.
 
-`SetTheme({ main = {r, g, b} })` and `SetMainColor(color, accent)` use the
+Two palette keys belong to styles: `ring` (the outline of rounded panels and cards; defaults to `border`,
+and follows `primary` while a style that colours its ring from the theme is active) and `headerFill` (the
+fill of a rounded section-header band). `RGX Framework` looks exactly as before.
+
+An addon that always wants a particular style, whatever the operator chose, builds its UI inside
+`WithStyle`; the previous style, palette and corner treatment are restored afterwards, even if the builder
+errors:
+
+```lua
+Design:WithTheme({ primary = MY_PRIMARY, accent = MY_ACCENT }, function()
+    window = Design:WithStyle("materialround", function()
+        return BuildMyWindow() -- rounded cards, headers and buttons in the mod's own colours
+    end)
+end)
+```
+
+The operator's choice persists in `RGXFrameworkDB.style` and is applied on login while the theme override is on.
+UI built through a brand (`brand:Build`, options panels with `addonBrand`) redraws as soon as the style changes;
+other already-open windows re-skin on reload.
+
+Framework use only (addons build through their brand, and the addon CI fails a build that calls
+`SetHighlightColor`): `SetTheme({ main = {r, g, b} })` and `SetMainColor(color, accent)` use the
 existing primary/accent theme contract. `primary`, `highlight`, and the older
 setter names remain supported. Shared shade tokens derive from the current
 main color without consumer-side color arithmetic:
@@ -271,6 +326,12 @@ than covering it with a rectangular highlight texture. The fill retains the
 panel's existing nine-slice silhouette and one-pixel border inset. WoW does
 not apply CSS `overflow: hidden`; rectangular child clipping alone does not
 provide rounded-corner clipping. Square frames use their backdrop methods.
+
+Use `Design:SetPixelBackdrop(frame, backdrop)` to apply an addon-owned square
+`WHITE8x8` backdrop with `edgeSize = 1`. It aligns the existing border to
+one physical pixel per edge, including at fractional frame positions.
+The caller still controls `SetBackdropColor` and `SetBackdropBorderColor`.
+Backdrops with other edge art or sizes are passed through unchanged.
 
 ### Surface Colors
 
@@ -392,7 +453,6 @@ Fonts:ApplyStyle(myFontString, style)
 ```lua
 local Textures = RGX:GetTextures()
 Textures:ApplyToStatusBar(myBar, "Smooth")      -- apply by name
-Textures:ImportLibSharedMedia()                   -- pull in LSM textures
 ```
 
 Default texture: `"Blizzard"`.
@@ -463,3 +523,25 @@ media/
 ```
 
 Consumer addons should use their own `media/` directories and reference icons via full `Interface\\AddOns\\AddonName\\media\\...` paths.
+
+### Addon brands and live changes
+
+Every RGX addon registers its brand once and builds all of its UI through it:
+
+```lua
+local brand = RGXDesign:RegisterBrand("MyAddon", { primary = MY_RED, accent = MY_GREY }, "materialround")
+local panel = RGXUI:CreateOptionsPanel({ addonBrand = brand, title = function() return brand:Hex() .. "RGX|r My Addon" end, ... })
+brand:Build(function() myWindow = BuildMyWindow() end)
+brand:OnChange(function() RebuildMyWindow() end)
+```
+
+The brand answers with the addon's own pair and style, or with the framework's main colour and interface style
+while the shared override is on (the default). Options panels (`addonBrand = brand`) and dropdowns built with a brand redraw themselves (chrome, tabs,
+header, every tab's content, the open menu) when the Theme tab or `/rgx style` changes the theme; addons rebuild
+their own windows from `brand:OnChange`. Read colours at paint time (`brand:Color`, `brand:Hex`), never once at
+load. The addon CI fails a build that changes the framework's shared colour (`SetHighlightColor`), reads the saved
+theme settings directly, or treats an unset override as off.
+
+**The shared framework theme is on by default.** The Theme tab's "Use the shared RGX theme" switch (`RGXFrameworkDB.themeOverride`, `/rgx style override on|off`) decides whether the saved colour and interface style are applied at login and replace the own look of every RGX addon that follows the framework theme. Fresh or unset settings use the cyan pair and RGX Framework style. A saved explicit `false` preserves the addon's own theme; saved colour and style choices remain intact. Third-party addons that do not integrate with RGX are not forcibly skinned. The interface styles themselves (WoW Classic, WoW Forever) are beta too.
+
+The override's colours are a primary and a secondary colour. The Main color preset fills both; the Primary color and Secondary color swatches (the framework colour picker) replace either one (`RGXFrameworkDB.themePrimary` / `themeSecondary`, `{r=,g=,b=}`), and choosing a preset again clears the picks. `Design:GetOverrideTheme()` returns the resolved pair and `Design:ApplyOverrideTheme()` makes it the live theme; `ResolveAddonTheme` and `brand:Build` use the same pair while the override is on.
